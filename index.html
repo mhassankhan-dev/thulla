@@ -2463,11 +2463,10 @@
     }
     const PEER_OPTS = {
       debug: 0,
+      pingInterval: 4000,
       config: {
         iceServers: [
           { urls: "stun:stun.l.google.com:19302" },
-          { urls: "stun:stun1.l.google.com:19302" },
-          { urls: "stun:stun2.l.google.com:19302" },
           { urls: "stun:stun.cloudflare.com:3478" },
           { urls: "stun:stun.relay.metered.ca:80" },
           { urls: "turn:openrelay.metered.ca:80", username: "openrelayproject", credential: "openrelayproject" },
@@ -2476,6 +2475,7 @@
           { urls: "turn:openrelay.metered.ca:443?transport=tcp", username: "openrelayproject", credential: "openrelayproject" },
           { urls: "turns:openrelay.metered.ca:443?transport=tcp", username: "openrelayproject", credential: "openrelayproject" }
         ],
+        iceCandidatePoolSize: 4,
         sdpSemantics: "unified-plan"
       }
     };
@@ -2489,14 +2489,44 @@
       inGame: false,
       lobbyPlayers: [],   // guest-side lobby snapshot
       keepaliveTimer: null,
+      lastDataPingAt: 0,
+
+      ensureSignalingAlive() {
+        const p = this.peer;
+        if (!p || p.destroyed) return;
+        let socketDead = false;
+        try {
+          const ws = p.socket && p.socket._socket;
+          if (ws && typeof ws.readyState === "number" && ws.readyState > 1) socketDead = true;
+        } catch (e) {}
+        if (p.disconnected) {
+          try { p.reconnect(); } catch (e) {}
+        } else if (socketDead) {
+          try { p.disconnect(); } catch (e) {}
+          try { p.reconnect(); } catch (e) {}
+        }
+      },
+
+      sendDataPings() {
+        const now = Date.now();
+        if (now - this.lastDataPingAt < 9500) return;
+        this.lastDataPingAt = now;
+        if (this.isHost) {
+          Object.values(this.conns).forEach((c) => {
+            if (c && c.open) { try { c.send({ type: "ping" }); } catch (e) {} }
+          });
+        } else if (this.hostConn && this.hostConn.open) {
+          try { this.hostConn.send({ type: "ping" }); } catch (e) {}
+        }
+      },
 
       startKeepalive() {
         clearInterval(this.keepaliveTimer);
+        this.lastDataPingAt = Date.now();
         this.keepaliveTimer = setInterval(() => {
-          if (this.peer && !this.peer.destroyed && this.peer.disconnected) {
-            try { this.peer.reconnect(); } catch (e) {}
-          }
-        }, 8000);
+          this.ensureSignalingAlive();
+          this.sendDataPings();
+        }, 4000);
       },
 
       seatOf(peerId) { return this.seats[peerId]; },
@@ -2509,9 +2539,13 @@
       },
 
       /* ---------- host ---------- */
-      createRoom(name) {
-        if (typeof Peer === "undefined") { ensurePeerReady(() => this.createRoom(name)); return; }
+      createRoom(name, retryCount) {
+        if (typeof Peer === "undefined") { ensurePeerReady(() => this.createRoom(name, retryCount)); return; }
+        const tries = retryCount || 0;
         this.isHost = true;
+        this.joinSession++;
+        clearTimeout(this.attemptTimer); this.attemptTimer = null;
+        clearTimeout(this.retryTimer); this.retryTimer = null;
         this.code = genCode();
         this.myPeerId = "";
         Game.mode = "host"; Game.myPid = 0;
@@ -2529,18 +2563,27 @@
           if (this.peer === myPeerObj && !this.myPeerId) toast("Server se connect nahi ho raha — net check karke dobara Room Banao dabao", 4200);
         }, 20000);
         this.peer.on("open", (id) => {
+          if (this.peer !== myPeerObj) return;
           this.myPeerId = id;
           this.peerNames[id] = name;
           enterLobby(true);
           this.broadcastLobby();
         });
-        this.peer.on("connection", (conn) => this.onGuestConn(conn));
-        this.peer.on("call", (call) => Media.answerCall(call));
+        this.peer.on("connection", (conn) => { if (this.peer === myPeerObj) this.onGuestConn(conn); });
+        this.peer.on("call", (call) => { if (this.peer === myPeerObj) Media.answerCall(call); });
         // Signaling socket toot jaye to khud reconnect karo — warna room chup chaap
         // mar jata tha aur doston ko sirf "Connect ho raha hai…" dikhta rehta tha.
-        this.peer.on("disconnected", () => { try { if (this.peer && !this.peer.destroyed) this.peer.reconnect(); } catch (e) {} });
+        this.peer.on("disconnected", () => {
+          if (this.peer !== myPeerObj || myPeerObj.destroyed) return;
+          const lc = $("lobby-conn"); if (lc && this.isHost) lc.textContent = "Reconnecting…";
+          try { myPeerObj.reconnect(); } catch (e) {}
+        });
         this.peer.on("error", (err) => {
-          if (err.type === "unavailable-id") { this.code = genCode(); toast("Code clash — naya code bana rahe hain, dobara Room Banao dabao"); }
+          if (this.peer !== myPeerObj) return;
+          if (err.type === "unavailable-id") {
+            if (tries < 2) { this.createRoom(name, tries + 1); }
+            else toast("Code clash — dobara Room Banao dabao");
+          }
           else if (err.type === "network" || err.type === "server-error" || err.type === "socket-error" || err.type === "socket-closed") toast("Signaling server se connect nahi ho saka — net check karke dobara try karo");
           else if (err.type !== "peer-unavailable") toast("Connection error: " + err.type);
         });
@@ -2548,25 +2591,40 @@
       onGuestConn(conn) {
         conn.on("data", (msg) => {
           if (!msg || typeof msg !== "object") return;
+          if (msg.type === "ping") return;
           if (msg.type === "join") this.handleJoin(conn, msg.name);
           else if (msg.type === "action") this.handleAction(conn, msg.action);
           else if (msg.type === "fun") this.handleFun(conn, msg.fun);
         });
-        conn.on("close", () => this.handleLeave(conn.peer));
-        conn.on("error", () => this.handleLeave(conn.peer));
+        conn.on("close", () => { if (this.conns[conn.peer] === conn) this.handleLeave(conn.peer); });
+        conn.on("error", () => { if (this.conns[conn.peer] === conn) this.handleLeave(conn.peer); });
       },
       handleJoin(conn, rawName) {
         const name = String(rawName || "Player").slice(0, 16).trim() || "Player";
         // reclaim a seat with the same name (reconnect)
         let pid = Game.defs.findIndex((d, i) => !d.isBot && i !== Game.myPid && d.name.toLowerCase() === name.toLowerCase());
-        if (pid < 0) {
+        if (pid >= 0) {
+          // Purani peerId jo is seat par thi usay saaf karo taake purana socket close hokar nayi seat na udaye
+          Object.keys(this.seats).forEach((oldPeerId) => {
+            if (this.seats[oldPeerId] === pid && oldPeerId !== conn.peer) {
+              const oldConn = this.conns[oldPeerId];
+              delete this.conns[oldPeerId];
+              delete this.seats[oldPeerId];
+              delete this.peerNames[oldPeerId];
+              if (oldConn && oldConn !== conn) { try { oldConn.close(); } catch (e) {} }
+              Media.dropPeer(oldPeerId);
+            }
+          });
+        } else {
           if (this.inGame) { conn.send({ type: "denied", reason: "Game pehle se chal raha hai — agle round ka wait karo." }); return; }
           if (Game.defs.length >= 8) { conn.send({ type: "denied", reason: "Room full hai (8 players)." }); return; }
           Game.defs.push({ name: name, isBot: false });
           pid = Game.defs.length - 1;
           Game.totals.push({ points: 0, bhabhi: 0 });
         }
+        const prevSamePeerConn = this.conns[conn.peer];
         this.conns[conn.peer] = conn;
+        if (prevSamePeerConn && prevSamePeerConn !== conn) { try { prevSamePeerConn.close(); } catch (e) {} }
         this.seats[conn.peer] = pid;
         this.peerNames[conn.peer] = name;
         conn.send({ type: "welcome", pid: pid, code: this.code });
@@ -2588,7 +2646,7 @@
         Media.dropPeer(peerId);
         if (pid != null && pid !== Game.myPid) {
           if (this.inGame) {
-            toast(Game.defs[pid].name + " disconnect ho gaya — bot uski jagah khelega");
+            if (Game.defs[pid]) toast(Game.defs[pid].name + " disconnect ho gaya — bot uski jagah khelega");
             afterStateChange(false); // lets the bot scheduler take over the seat
           } else {
             Game.defs.splice(pid, 1); Game.totals.splice(pid, 1);
@@ -2629,76 +2687,201 @@
 
       /* ---------- guest ---------- */
       joinArgs: null,     // {code, name} — retry ke liye yaad rakha jata hai
-      joinTimer: null,    // connect timeout ka timer
+      joinTimer: null,    // overall guard timer
+      attemptTimer: null, // har ek koshish ka timer
+      retryTimer: null,   // agli koshish schedule karne ka timer
+      joinSession: 0,     // purane callbacks ko block karne ke liye session counter
+      joinAttempt: 0,     // 1..3 automatic connect attempts
       joinFailed: false,
+
       joinRoom(code, name) {
         if (typeof Peer === "undefined") { ensurePeerReady(() => this.joinRoom(code, name)); return; }
         this.isHost = false; this.code = code;
         this.joinArgs = { code: code, name: name };
         this.joinFailed = false;
+        this.joinSession++;
+        const sid = this.joinSession;
+        this.joinAttempt = 0;
         this.myPeerId = "";
         clearTimeout(this.joinTimer); this.joinTimer = null;
+        clearTimeout(this.attemptTimer); this.attemptTimer = null;
+        clearTimeout(this.retryTimer); this.retryTimer = null;
         Game.mode = "guest";
-        if (this.peer) { try { this.peer.destroy(); } catch (e) {} }
-        this.peer = new Peer(PEER_OPTS);
-        this.startKeepalive();
+        if (this.peer) { try { this.peer.destroy(); } catch (e) {} this.peer = null; }
+        this.hostConn = null;
+        enterLobby(false);
         $("lobby-conn").textContent = "Connect ho raha hai…";
         const retryBox = $("lobby-retry"); if (retryBox) retryBox.classList.add("hidden");
-        showScreen("scr-lobby");
-        $("lobby-code").textContent = code;
-        this.peer.on("open", (id) => {
-          this.myPeerId = id;
-          this.peerNames[id] = name;
-          $("lobby-conn").textContent = "Host mila — raasta ban raha hai…";
-          const conn = this.peer.connect("bt-" + code, { reliable: true });
+        this.startKeepalive();
+
+        // Overall 36s guard — taake kisi bhi edge-case mein infinite hang na ho
+        this.joinTimer = setTimeout(() => {
+          if (this.joinSession !== sid || this.joinFailed) return;
+          if (!this.hostConn || !this.hostConn.open) {
+            this.joinFail("30 second mein host se connection nahi bana.");
+          }
+        }, 36000);
+
+        this.runJoinAttempt(sid, code, name, true);
+      },
+
+      scheduleNextJoinAttempt(sid, code, name, delayMs, rebuildPeer, statusText) {
+        if (this.joinSession !== sid || this.joinFailed || this.isHost) return;
+        clearTimeout(this.attemptTimer); this.attemptTimer = null;
+        clearTimeout(this.retryTimer);
+        if (statusText) $("lobby-conn").textContent = statusText;
+        this.retryTimer = setTimeout(() => {
+          if (this.joinSession !== sid || this.joinFailed || this.isHost) return;
+          this.runJoinAttempt(sid, code, name, rebuildPeer);
+        }, delayMs);
+      },
+
+      runJoinAttempt(sid, code, name, rebuildPeer) {
+        if (this.joinSession !== sid || this.joinFailed || this.isHost) return;
+        if (this.hostConn && !this.hostConn.open) {
+          try { this.hostConn.close(); } catch (e) {}
+          this.hostConn = null;
+        }
+        clearTimeout(this.attemptTimer); this.attemptTimer = null;
+        clearTimeout(this.retryTimer); this.retryTimer = null;
+
+        this.joinAttempt++;
+        const attemptNo = this.joinAttempt;
+        const maxAttempts = 3;
+        const attemptLimitMs = attemptNo === 1 ? 9000 : attemptNo === 2 ? 10500 : 12500;
+        $("lobby-conn").textContent = attemptNo === 1
+          ? "Connect ho raha hai…"
+          : "Dobara connect ho rahe hain (" + attemptNo + "/" + maxAttempts + ")…";
+
+        const startConnOnPeer = (peerObj) => {
+          if (this.joinSession !== sid || this.peer !== peerObj || this.joinFailed) return;
+          $("lobby-conn").textContent = attemptNo === 1
+            ? "Host mila — raasta ban raha hai…"
+            : "Host se connect ho raha hai (" + attemptNo + "/" + maxAttempts + ")…";
+          const conn = peerObj.connect("bt-" + code, { reliable: true });
           this.hostConn = conn;
-          // ICE ki haalat par nazar: alag network par direct raasta fail ho to
-          // TURN relay try hota hai — fail ho jaye to khamosh loop ke bajaye
-          // saaf error + retry dikhao.
+          let wasOpen = false;
+
+          // ICE ki haalat par nazar: addEventListener use karo taake PeerJS ka apna handler overwrite na ho
           try {
             const pc = conn.peerConnection;
-            if (pc) pc.oniceconnectionstatechange = () => {
-              if (conn.open || this.joinFailed) return;
-              if (pc.iceConnectionState === "checking") $("lobby-conn").textContent = "Host se connect ho raha hai… (raasta check ho raha hai)";
-              else if (pc.iceConnectionState === "failed") this.joinFail("Host tak raasta nahi bana — dono ke networks ke beech NAT/firewall connection rok raha hai.");
-            };
+            if (pc && pc.addEventListener) {
+              pc.addEventListener("iceconnectionstatechange", () => {
+                if (this.joinSession !== sid || this.hostConn !== conn || conn.open || this.joinFailed) return;
+                if (pc.iceConnectionState === "checking") {
+                  $("lobby-conn").textContent = "Raasta check ho raha hai… (" + attemptNo + "/" + maxAttempts + ")";
+                } else if (pc.iceConnectionState === "failed") {
+                  if (attemptNo < maxAttempts) {
+                    this.scheduleNextJoinAttempt(sid, code, name, 900, true, "Direct raasta nahi bana — naye raaste se try (" + (attemptNo + 1) + "/" + maxAttempts + ")…");
+                  } else {
+                    this.joinFail("Host tak raasta nahi bana — dono ke networks ke beech NAT/CGNAT connection rok raha hai.");
+                  }
+                }
+              });
+            }
           } catch (e) {}
-          // Timeout: 30 second mein channel na khule to loop khatam karo.
-          clearTimeout(this.joinTimer);
-          this.joinTimer = setTimeout(() => {
-            if (!conn.open) this.joinFail("30 second mein host se connection nahi bana.");
-          }, 30000);
+
           conn.on("open", () => {
+            if (this.joinSession !== sid || this.hostConn !== conn) { try { conn.close(); } catch (e) {} return; }
+            wasOpen = true;
+            clearTimeout(this.attemptTimer); this.attemptTimer = null;
+            clearTimeout(this.retryTimer); this.retryTimer = null;
             clearTimeout(this.joinTimer); this.joinTimer = null;
             const rb = $("lobby-retry"); if (rb) rb.classList.add("hidden");
             conn.send({ type: "join", name: name });
             $("lobby-conn").textContent = "Connected ✓";
           });
-          conn.on("data", (msg) => this.onHostMsg(msg));
-          conn.on("close", () => { toast("Host se connection toot gaya"); $("lobby-conn").textContent = "Disconnected"; });
-          conn.on("error", () => { if (!conn.open) this.joinFail("Host se connect karte hue error aa gaya."); });
-        });
-        this.peer.on("call", (call) => Media.answerCall(call));
-        this.peer.on("disconnected", () => { try { if (this.peer && !this.peer.destroyed) this.peer.reconnect(); } catch (e) {} });
-        this.peer.on("error", (err) => {
-          if (err.type === "peer-unavailable") {
-            clearTimeout(this.joinTimer); this.joinTimer = null;
-            this.joinFail("Room '" + code + "' nahi mila — check karo ke host ka room khula hai aur code sahi hai.");
+          conn.on("data", (msg) => {
+            if (this.hostConn !== conn) return;
+            if (msg && msg.type === "ping") return;
+            this.onHostMsg(msg);
+          });
+          conn.on("close", () => {
+            if (this.joinSession !== sid || this.hostConn !== conn) return;
+            if (wasOpen) {
+              toast("Host se connection toot gaya");
+              $("lobby-conn").textContent = "Disconnected";
+            } else if (!this.joinFailed && attemptNo < maxAttempts) {
+              this.scheduleNextJoinAttempt(sid, code, name, 1000, true, "Connection ruk gaya — dobara try (" + (attemptNo + 1) + "/" + maxAttempts + ")…");
+            }
+          });
+          conn.on("error", () => {
+            if (this.joinSession !== sid || this.hostConn !== conn || conn.open || this.joinFailed) return;
+            if (attemptNo < maxAttempts) {
+              this.scheduleNextJoinAttempt(sid, code, name, 1000, true, "Dobara connect kar rahe hain (" + (attemptNo + 1) + "/" + maxAttempts + ")…");
+            } else {
+              this.joinFail("Host se connect karte hue error aa gaya.");
+            }
+          });
+        };
+
+        // Per-attempt timeout: agar ek koshish 9-10 sec mein na khule to naya attempt/Peer chalao
+        this.attemptTimer = setTimeout(() => {
+          if (this.joinSession !== sid || this.joinFailed) return;
+          if (this.hostConn && this.hostConn.open) return;
+          if (this.hostConn) { try { this.hostConn.close(); } catch (e) {} this.hostConn = null; }
+          if (attemptNo < maxAttempts) {
+            this.runJoinAttempt(sid, code, name, attemptNo >= 2);
+          } else {
+            this.joinFail("30 second mein host se connection nahi bana.");
           }
-          else if (err.type === "network" || err.type === "server-error" || err.type === "socket-error" || err.type === "socket-closed") { this.joinFail("Signaling server se connect nahi ho saka — apna net check karo."); }
-          else toast("Connection error: " + err.type);
+        }, attemptLimitMs);
+
+        if (!rebuildPeer && this.peer && !this.peer.destroyed && this.myPeerId) {
+          this.ensureSignalingAlive();
+          startConnOnPeer(this.peer);
+          return;
+        }
+
+        if (this.peer) { try { this.peer.destroy(); } catch (e) {} }
+        this.myPeerId = "";
+        const peerObj = new Peer(PEER_OPTS);
+        this.peer = peerObj;
+
+        peerObj.on("open", (id) => {
+          if (this.joinSession !== sid || this.peer !== peerObj || this.joinFailed) return;
+          this.myPeerId = id;
+          this.peerNames[id] = name;
+          startConnOnPeer(peerObj);
         });
-        enterLobby(false);
+        peerObj.on("call", (call) => { if (this.peer === peerObj) Media.answerCall(call); });
+        peerObj.on("disconnected", () => {
+          if (this.peer !== peerObj || peerObj.destroyed) return;
+          try { peerObj.reconnect(); } catch (e) {}
+        });
+        peerObj.on("error", (err) => {
+          if (this.joinSession !== sid || this.peer !== peerObj || this.joinFailed) return;
+          if (this.hostConn && this.hostConn.open) return;
+          if (err.type === "peer-unavailable") {
+            // Host shayad WhatsApp par link paste karke abhi wapas aa raha ho — foran fail mat karo
+            if (attemptNo < maxAttempts) {
+              this.scheduleNextJoinAttempt(sid, code, name, 2600, false, "Host abhi wapas aa raha hai — check kar rahe hain (" + (attemptNo + 1) + "/" + maxAttempts + ")…");
+            } else {
+              this.joinFail("Room '" + code + "' nahi mila — check karo ke host ka room khula hai aur code sahi hai.");
+            }
+          } else if (err.type === "network" || err.type === "server-error" || err.type === "socket-error" || err.type === "socket-closed") {
+            if (attemptNo < maxAttempts) {
+              this.scheduleNextJoinAttempt(sid, code, name, 1500, true, "Server se dobara jura ja raha hai (" + (attemptNo + 1) + "/" + maxAttempts + ")…");
+            } else {
+              this.joinFail("Signaling server se connect nahi ho saka — apna net check karo.");
+            }
+          } else {
+            toast("Connection error: " + err.type);
+          }
+        });
       },
+
       /* Connect fail ho jaye to infinite "Connect ho raha hai…" loop ki jagah
          saaf wajah + Dobara Try Karo button dikhao. */
       joinFail(reason) {
         if (this.joinFailed || this.isHost) return;
         this.joinFailed = true;
         clearTimeout(this.joinTimer); this.joinTimer = null;
+        clearTimeout(this.attemptTimer); this.attemptTimer = null;
+        clearTimeout(this.retryTimer); this.retryTimer = null;
         $("lobby-conn").textContent = "Connect nahi ho saka ✗";
         const note = $("lobby-retry-note");
-        if (note) note.textContent = reason + " Dobara try karo — aksar doosri koshish mein ya network badalne se connection ban jata hai.";
+        if (note) note.textContent = reason + " Aksar yeh tab hota hai jab host app band karke WhatsApp par ho ya dono ke mobile data (CGNAT) ke beech direct raasta block ho.";
         const box = $("lobby-retry"); if (box) box.classList.remove("hidden");
         toast("Host se connect nahi ho saka — neeche Dobara Try Karo dabao", 4200);
       },
@@ -2708,6 +2891,7 @@
       },
       onHostMsg(msg) {
         if (!msg || typeof msg !== "object") return;
+        if (msg.type === "ping") return;
         if (msg.type === "welcome") { Game.myPid = msg.pid; }
         else if (msg.type === "denied") { toast(msg.reason || "Join nahi ho saka"); showScreen("scr-home"); }
         else if (msg.type === "lobby") { this.lobbyPlayers = msg.players; Game.settings = msg.settings; renderLobby(); }
@@ -2742,12 +2926,30 @@
         if (this.hostConn && this.hostConn.open) this.hostConn.send({ type: "fun", fun: fun });
       },
       destroy() {
-        clearTimeout(this.joinTimer); this.joinTimer = null; this.joinFailed = false;
+        this.joinSession++;
+        clearTimeout(this.joinTimer); this.joinTimer = null;
+        clearTimeout(this.attemptTimer); this.attemptTimer = null;
+        clearTimeout(this.retryTimer); this.retryTimer = null;
+        this.joinFailed = false;
         clearInterval(this.keepaliveTimer); this.keepaliveTimer = null;
         try { if (this.peer) this.peer.destroy(); } catch (e) {}
         this.peer = null; this.conns = {}; this.seats = {}; this.hostConn = null; this.inGame = false; this.peerNames = {};
       }
     };
+    window.__onAppResume = function () {
+      if (Net && Net.peer) {
+        Net.ensureSignalingAlive();
+        Net.sendDataPings();
+        if (Net.isHost && !Net.inGame && Net.myPeerId) {
+          const lc = $("lobby-conn");
+          if (lc && !Net.peer.disconnected) lc.textContent = "Room live hai ✓";
+        }
+      }
+    };
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") window.__onAppResume(); });
+    window.addEventListener("focus", () => window.__onAppResume());
+    window.addEventListener("pageshow", () => window.__onAppResume());
+    window.addEventListener("online", () => window.__onAppResume());
     function genCode() {
       const chars = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
       let s = ""; for (let i = 0; i < 5; i++) s += chars[Math.floor(Math.random() * chars.length)];
