@@ -18,7 +18,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-    <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js" onerror="var s=document.createElement('script');s.src='https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';document.head.appendChild(s);"></script>
     <style>
       button, [role="button"], select, input:not([type="checkbox"], [type="radio"]) { min-height: 2.25rem; }
       * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -215,219 +215,279 @@
       .av-controls{ display:flex; gap:8px; flex-wrap:wrap; margin-top:6px; }
       .av-controls .btn.off{ background:#3a1714; border-color:#6e2a24; color:#ffb4ac; }
 
-      /* ---------- game table: clean oval stage, seats ON the rim (example jaisa) ---------- */
-      #scr-game{ max-width:1180px; padding:0 10px 24px; }
+      /* ---------- game table: full-height flex layout, big oval table, bottom hand dock ---------- */
+      #scr-game{ max-width:960px; padding:0 10px calc(8px + env(safe-area-inset-bottom)); }
+      #scr-game.active{
+        display:flex; flex-direction:column; min-height:100dvh; height:100dvh; overflow-y:auto;
+      }
       .g-top{
-        display:flex; align-items:center; gap:6px; flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none;
-        position:sticky; top:0; z-index:60; padding:8px 2px;
-        background:rgba(8,18,14,.92); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
-        border-bottom:1px solid var(--line);
+        display:flex; align-items:center; gap:8px; flex-wrap:nowrap; flex:none;
+        position:sticky; top:0; z-index:60; padding:7px 4px;
+        background:#08120e; border-bottom:1px solid var(--line);
       }
-      .g-top::-webkit-scrollbar{ display:none; }
-      .g-top .title{ white-space:nowrap; }
-      .g-top .muted{ white-space:nowrap; }
-      .g-top .title{ font-family:var(--head-font); font-weight:800; font-size:17px; }
-      /* chhote phone par top bar do lines mein wrap ho jaye — koi button
-         side scroll ke peeche chhup kar gayab na ho */
-      @media (max-width:640px){
-        .g-top{ flex-wrap:wrap; overflow-x:visible; row-gap:5px; }
-        .g-top .sp{ flex-basis:100%; height:0; }
-        .icon-btn{ width:40px; height:40px; }
-      }
-      .g-top .sp{ flex:1; }
+      .g-top-meta{ min-width:0; flex:1; display:flex; flex-direction:column; gap:1px; }
+      .g-top-row1{ display:flex; align-items:baseline; gap:7px; min-width:0; }
+      .g-top .title{ font-family:var(--head-font); font-weight:800; font-size:16px; white-space:nowrap; }
+      .g-top .muted{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:12px; }
+      .g-top-actions{ display:flex; align-items:center; gap:5px; flex:none; position:relative; }
       .icon-btn{
-        width:42px; height:42px; border-radius:11px; display:grid; place-items:center;
+        width:38px; height:38px; border-radius:10px; display:grid; place-items:center;
         background:var(--panel2); border:1px solid var(--line); color:var(--ink); padding:0; flex:none;
       }
-      .icon-btn svg{ width:20px; height:20px; }
+      .icon-btn svg{ width:19px; height:19px; }
       .icon-btn.off{ background:#3a1714; border-color:#6e2a24; color:#ffb4ac; }
+      .g-menu-pop{
+        position:absolute; top:calc(100% + 6px); right:0; min-width:210px; z-index:95;
+        background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:6px;
+        box-shadow:0 14px 30px rgba(0,0,0,.55); display:none; flex-direction:column; gap:4px;
+      }
+      .g-menu-pop.open{ display:flex; }
+      .g-menu-item{
+        display:flex; align-items:center; gap:10px; width:100%; min-height:42px;
+        background:#0a1a13; border:1px solid var(--line); border-radius:10px;
+        color:var(--ink); padding:7px 11px; font-size:13.5px; font-weight:700; text-align:left;
+      }
+      .g-menu-item svg{ width:18px; height:18px; flex:none; }
+      .g-menu-item.off{ background:#3a1714; border-color:#6e2a24; color:#ffb4ac; }
+      .g-menu-item .state{ margin-left:auto; font-size:11.5px; font-weight:800; color:var(--gold); }
+      .g-menu-item.off .state{ color:#ffb4ac; }
       /* in game, live video lives inside the seat chips — the old strip stays hidden here (lobby still uses it) */
       #video-zone-game .vstrip{ display:none !important; }
-      .table-stage{ position:relative; margin-top:2px; }
+
+      .table-stage{
+        position:relative; width:100%; max-width:680px; margin:4px auto 0;
+        flex:1 1 260px; min-height:260px;
+        padding:66px 46px 10px;
+        display:flex; align-items:stretch; justify-content:center;
+      }
+      .table-stage.ring-top-only{ padding:66px 10px 10px; }
+      .table-stage.ring-wide{ padding:68px 50px 10px; min-height:290px; }
+      @media (max-width:420px){
+        .table-stage{ padding:64px 40px 8px; }
+        .table-stage.ring-top-only{ padding:64px 6px 8px; }
+        .table-stage.ring-wide{ padding:66px 44px 8px; }
+      }
       .opps{
-        display:flex; flex-wrap:nowrap; justify-content:center; gap:2px;
-        padding:8px 0 0; position:relative; z-index:5; margin-bottom:-26px; width:100%;
+        position:absolute; inset:0; z-index:6; pointer-events:none;
       }
-      /* har seat hamesha screen ke andar: fixed width NAHI — seats available
-         width aapas mein baant leti hain, taake 7 opponents bhi 360px wale
-         phone par ek line mein poori dikhen, koi banda side se cut na ho. */
       .opp{
-        flex:1 1 0; min-width:0; max-width:94px; background:transparent; border:none; border-radius:0; padding:0 1px;
-        text-align:center; position:relative; transition:transform .2s ease;
+        position:absolute; transform:translate(-50%, -50%); pointer-events:auto;
+        width:76px; background:transparent; border:none; padding:0;
+        text-align:center; transition:opacity .15s ease;
       }
+      .table-stage.ring-wide .opp{ width:66px; }
       .opp .seat-media{
-        width:48px; height:48px; margin:0 auto 3px; border-radius:50%; overflow:hidden; position:relative;
-        display:grid; place-items:center; background:#0a1a13; border:2.5px solid #2c4a38; flex:none;
-        box-shadow:0 3px 10px rgba(0,0,0,.45);
+        width:42px; height:42px; margin:0 auto 2px; border-radius:50%; overflow:hidden; position:relative;
+        display:grid; place-items:center; background:#0a1a13; border:2px solid #2c4a38; flex:none;
+        box-shadow:0 3px 8px rgba(0,0,0,.45);
       }
-      @media (max-width:480px){ .opp .seat-media{ width:42px; height:42px; } }
-      @media (max-width:380px){
-        .opp .seat-media{ width:37px; height:37px; }
-        .opp .nm{ font-size:10.5px; padding:1px 4px; }
-        .opp .cnt, .opp .seat-action{ font-size:9.5px; }
-      }
+      .table-stage.ring-wide .opp .seat-media{ width:36px; height:36px; }
       .opp .seat-media video{ width:100%; height:100%; object-fit:cover; display:block; }
-      .opp .seat-media .avatar{ width:100%; height:100%; font-size:16px; }
+      .opp .seat-media .avatar{ width:100%; height:100%; font-size:14px; }
       .opp .camdot{
-        position:absolute; right:-1px; bottom:-1px; width:15px; height:15px; border-radius:50%;
+        position:absolute; right:-1px; bottom:-1px; width:14px; height:14px; border-radius:50%;
         background:var(--good); border:2px solid var(--panel); display:grid; place-items:center; z-index:2;
       }
-      .opp .camdot svg{ width:9px; height:9px; color:#06130b; }
-      .opp .nm{ font-weight:800; font-size:11.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; background:rgba(6,16,11,.82); border-radius:99px; padding:1px 7px; }
-      .opp .cnt{ font-size:10.5px; color:#d7e8d2; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+      .opp .camdot svg{ width:8px; height:8px; color:#06130b; }
+      .opp .nm{
+        font-weight:800; font-size:11px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+        background:rgba(6,16,11,.92); border:1px solid rgba(35,69,52,.9); border-radius:99px; padding:1px 6px;
+      }
+      .opp .cnt{
+        font-size:10px; color:#d7e8d2; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+        margin-top:1px; text-shadow:0 1px 3px rgba(0,0,0,.9);
+      }
       .opp .seat-action{
-        font-size:10.5px; font-weight:700; color:#ffe9a8; margin-top:1px; line-height:1.3;
-        min-height:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+        font-size:9.5px; font-weight:700; color:#ffe9a8; line-height:1.25;
+        min-height:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+        text-shadow:0 1px 3px rgba(0,0,0,.9);
       }
       .opp .turn-pill{
-        display:none; position:absolute; top:-9px; left:50%; transform:translateX(-50%);
-        background:var(--gold); color:#241a04; font-size:10px; font-weight:800; letter-spacing:.05em;
-        padding:2px 9px; border-radius:99px; border:1px solid #8a6420; white-space:nowrap; z-index:3;
+        display:none; position:absolute; top:-10px; left:50%; transform:translateX(-50%);
+        background:var(--gold); color:#241a04; font-size:9.5px; font-weight:800; letter-spacing:.04em;
+        padding:1px 7px; border-radius:99px; border:1px solid #8a6420; white-space:nowrap; z-index:4;
       }
-      .opp.turn{ transform:translateY(2px); }
-      .opp.turn .seat-media{ border-color:var(--gold); animation:seatPulse 1.15s ease-in-out infinite; }
+      .opp.turn .seat-media{ border-color:var(--gold); box-shadow:0 0 0 2px var(--gold), 0 0 12px rgba(230,188,92,.45); }
       .opp.turn .turn-pill{ display:block; }
-      @keyframes seatPulse{
-        0%,100%{ box-shadow:0 0 0 1.5px var(--gold), 0 0 10px rgba(230,188,92,.25); }
-        50%{ box-shadow:0 0 0 2.5px var(--gold), 0 0 24px rgba(230,188,92,.55); }
-      }
-      .opp.thinking .seat-media{ border-color:var(--gold); animation:thinkRing 1s ease-in-out infinite; }
-      @keyframes thinkRing{ 0%,100%{ box-shadow:0 0 0 0 rgba(230,188,92,.0);} 50%{ box-shadow:0 0 0 4px rgba(230,188,92,.30);} }
+      .opp.thinking .seat-media{ border-color:var(--gold); }
       .dots::after{ content:""; animation:dotsAnim 1.2s steps(4) infinite; }
       @keyframes dotsAnim{ 0%{content:"";} 25%{content:".";} 50%{content:"..";} 75%{content:"...";} }
       .opp.out{ opacity:.55; }
       .opp .badge{
-        position:absolute; top:-8px; right:-4px; background:var(--gold); color:#241a04; font-size:11px;
-        font-weight:800; padding:2px 8px; border-radius:99px; border:1px solid #8a6420; z-index:3;
+        position:absolute; top:-7px; right:2px; background:var(--gold); color:#241a04; font-size:9.5px;
+        font-weight:800; padding:1px 6px; border-radius:99px; border:1px solid #8a6420; z-index:3;
       }
       .opp .badge.bhabhi{ background:var(--danger); color:#fff; border-color:#7c241e; }
-      .opp .minibacks{ display:flex; justify-content:center; margin-top:2px; height:13px; opacity:.85; }
-      .opp .minibacks i{
-        width:11px; height:15px; border-radius:2px; margin-left:-5px; display:block;
-        background:
-          radial-gradient(circle at 50% 50%, rgba(230,188,92,.35) 0 22%, transparent 23%),
-          repeating-linear-gradient(45deg,#14264a 0 3px,#1d3560 3px 6px);
-        border:1px solid #e8c87a;
-      }
-      .opp .minibacks i:first-child{ margin-left:0; }
+
+      .opp.just-threw .seat-media{ border-color:#ffe082; box-shadow:0 0 0 3px rgba(230,188,92,.75), 0 0 16px rgba(230,188,92,.65); }
+      .opp.thulla-picker .seat-media{ border-color:var(--danger); box-shadow:0 0 0 3px var(--danger), 0 0 18px rgba(228,87,79,.75); animation:pickerPulse .55s ease infinite alternate; }
+      .opp.power-winner .seat-media{ border-color:var(--gold); box-shadow:0 0 0 3px var(--gold), 0 0 18px rgba(230,188,92,.75); animation:pickerPulse .55s ease infinite alternate; }
+      @keyframes pickerPulse{ from{ transform:scale(1); } to{ transform:scale(1.09); } }
+
       .table-wrap{
-        margin-top:0; border-radius:170px / 100px; padding:38px 12px 20px; position:relative;
-        background:radial-gradient(90% 130% at 50% 0%, #1c7550 0%, var(--felt1) 45%, var(--felt2) 82%);
+        width:100%; border-radius:160px / 118px; padding:62px 26px 12px; position:relative;
+        background:radial-gradient(90% 110% at 50% 15%, #1c7550 0%, var(--felt1) 48%, var(--felt2) 86%);
         border:6px solid #4a3520;
-        box-shadow:inset 0 0 0 2px rgba(230,188,92,.45), inset 0 0 46px rgba(0,0,0,.38), 0 14px 30px rgba(0,0,0,.35);
-        min-height:208px; display:flex; flex-direction:column; align-items:center; overflow:hidden;
+        box-shadow:inset 0 0 0 2px rgba(230,188,92,.42), inset 0 0 40px rgba(0,0,0,.38), 0 12px 26px rgba(0,0,0,.35);
+        display:flex; flex-direction:column; align-items:center; justify-content:flex-start; overflow:visible;
       }
-      @media (max-width:480px){ .table-wrap{ border-radius:120px / 78px; border-width:5px; padding:34px 8px 16px; min-height:188px; } }
+      .table-stage.ring-wide .table-wrap{ padding:66px 30px 12px; }
+      .table-head{ text-align:center; width:100%; padding:0 16px; margin:auto 0 6px; position:relative; z-index:7; flex-shrink:0; }
+      .table-stage.ring-wide .table-head{ padding:0 28px; }
       .banner{
-        min-height:30px; text-align:center; font-family:var(--head-font); font-weight:700;
-        font-size:clamp(16px,4.4vw,21px); color:#fff; text-shadow:0 2px 8px rgba(0,0,0,.5); padding:0 8px;
+        min-height:22px; text-align:center; font-family:var(--head-font); font-weight:700;
+        font-size:clamp(15px,4vw,19px); color:#fff; text-shadow:0 2px 6px rgba(0,0,0,.55); padding:0 4px;
       }
-      .banner.thulla{ color:#ffd76a; animation:shake .45s ease; }
-      .banner.myturn{ color:var(--gold); animation:bannerGlow 1.1s ease-in-out infinite; }
-      @keyframes bannerGlow{ 0%,100%{ text-shadow:0 0 6px rgba(230,188,92,.35);} 50%{ text-shadow:0 0 20px rgba(230,188,92,.85);} }
-      @keyframes shake{ 0%,100%{transform:translateX(0)} 20%{transform:translateX(-6px)} 40%{transform:translateX(6px)} 60%{transform:translateX(-4px)} 80%{transform:translateX(4px)} }
-      .subbanner{ text-align:center; color:#d7e8d2; font-size:13.5px; min-height:20px; font-weight:600; padding:0 10px; }
-      .trick{ display:flex; gap:10px; justify-content:center; align-items:flex-start; flex-wrap:wrap; margin-top:12px; min-height:104px; }
-      .trick .slot{ text-align:center; animation:cardIn .32s cubic-bezier(.2,.9,.3,1.25) both; will-change:transform,opacity; }
-      .trick .slot .who{ font-size:11.5px; font-weight:800; color:#eaf5e4; margin-top:4px; text-shadow:0 1px 4px rgba(0,0,0,.6); max-width:76px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-      .trick .pcard{ --w:56px; }
-      .trick .slot.winner .pcard{ box-shadow:0 0 0 2px var(--gold), 0 6px 16px rgba(0,0,0,.4); }
-      .trick .slot.thulla-card .pcard{ box-shadow:0 0 0 2px var(--danger), 0 6px 16px rgba(0,0,0,.4); transform:rotate(7deg); }
-      .trick.pickup .slot{ animation:pickupFly .45s ease-in .62s both; }
-      @keyframes cardIn{ from{ transform:translateY(26px) scale(.8) rotate(-3deg); opacity:0; } to{ transform:none; opacity:1; } }
-      @keyframes pickupFly{ to{ transform:translateY(-34px) scale(.72); opacity:0; } }
-      @keyframes dealIn{ from{ transform:translateY(-16px) scale(.85); opacity:0; } to{ transform:none; opacity:1; } }
-      .waste-info{ position:absolute; right:16px; bottom:10px; font-size:12px; color:#bcd6c0; font-weight:700; }
-      .led-info{ position:absolute; left:16px; bottom:10px; font-size:12px; color:#bcd6c0; font-weight:700; }
-      /* ---------- sticky hand dock: saaf, halka, sirf hand par focus ---------- */
+      .banner.thulla{ color:#ffd76a; animation:shake .4s ease; }
+      .banner.myturn{ color:var(--gold); }
+      @keyframes shake{ 0%,100%{transform:translateX(0)} 25%{transform:translateX(-5px)} 75%{transform:translateX(5px)} }
+      .subbanner{ text-align:center; color:#d7e8d2; font-size:12.5px; min-height:18px; font-weight:600; margin-top:2px; }
+      .trick{
+        display:flex; gap:8px; justify-content:center; align-items:center; flex-wrap:wrap;
+        margin:4px 0 auto; padding:8px 0; min-height:94px; width:100%; position:relative; z-index:8;
+      }
+      .trick .slot{ text-align:center; position:relative; will-change:transform,opacity; }
+      .trick .slot-inner{ display:flex; flex-direction:column; align-items:center; position:relative; will-change:transform,opacity; }
+      .trick .slot-inner.just-played{ animation:throwFromSeat .44s cubic-bezier(.18,.92,.32,1.06) both; }
+      .trick .slot-inner.just-played .pcard{ box-shadow:0 0 0 2px rgba(230,188,92,.85), 0 8px 18px rgba(0,0,0,.48); }
+      .trick .slot-inner.just-played .who{ color:#ffe082; }
+      .trick .slot .who{ font-size:11px; font-weight:800; color:#eaf5e4; margin-top:4px; text-shadow:0 1px 4px rgba(0,0,0,.75); max-width:68px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+      .trick .slot .slot-tag{
+        position:absolute; top:-10px; left:50%; transform:translateX(-50%);
+        font-size:9px; font-weight:800; padding:1px 6px; border-radius:99px; white-space:nowrap; z-index:5;
+        box-shadow:0 2px 6px rgba(0,0,0,.45);
+      }
+      .trick .slot .slot-tag.pw{ background:var(--gold); color:#241a04; border:1px solid #8a6420; }
+      .trick .slot .slot-tag.th{ background:var(--danger); color:#fff; border:1px solid #7c241e; }
+      .trick .pcard{ --w:54px; }
+      @media (max-width:420px){ .trick .pcard{ --w:45px; } }
+      .table-stage.ring-wide .trick .pcard{ --w:41px; }
+      .trick .slot.winner .pcard{ box-shadow:0 0 0 2.5px var(--gold), 0 6px 16px rgba(230,188,92,.4); }
+      .trick .slot.thulla-card .pcard{ box-shadow:0 0 0 2.5px var(--danger), 0 6px 16px rgba(228,87,79,.45); transform:rotate(6deg); }
+      .trick .slot.fly-thulla{ animation:flyToTarget .50s cubic-bezier(.35,0,.7,.85) var(--fly-delay, .78s) both; }
+      .trick .slot.fly-clean{ animation:flyToWaste .46s cubic-bezier(.4,0,.75,.75) var(--fly-delay, .68s) both; }
+      .trick .slot.settled{ opacity:0; pointer-events:none; }
+      @keyframes throwFromSeat{
+        0%{ transform:translate(var(--from-x, 0px), var(--from-y, 28px)) scale(.52) rotate(var(--from-rot, -8deg)); opacity:.15; }
+        72%{ transform:translate(0, 0) scale(1.06) rotate(0deg); opacity:1; }
+        100%{ transform:none; opacity:1; }
+      }
+      @keyframes flyToTarget{
+        0%{ transform:translate(0, 0) scale(1); opacity:1; }
+        100%{ transform:translate(var(--to-x, 0px), var(--to-y, -90px)) scale(.34) rotate(12deg); opacity:0; }
+      }
+      @keyframes flyToWaste{
+        0%{ transform:translate(0, 0) scale(1); opacity:1; }
+        100%{ transform:translate(var(--to-x, 0px), var(--to-y, 70px)) scale(.26) rotate(-8deg); opacity:0; }
+      }
+      @keyframes dealIn{ from{ transform:translateY(-12px) scale(.9); opacity:0; } to{ transform:none; opacity:1; } }
+      .table-foot{
+        display:flex; align-items:center; justify-content:center; gap:8px; flex-wrap:wrap;
+        padding-top:4px; width:100%;
+      }
+      .led-info, .waste-info{
+        font-size:11.5px; color:#d7e8d2; font-weight:700;
+        background:rgba(6,16,11,.55); border:1px solid rgba(230,188,92,.28);
+        border-radius:99px; padding:3px 11px; transition:transform .2s ease, border-color .2s ease;
+      }
+      .waste-info.bump{ animation:wasteBump .4s ease; }
+      @keyframes wasteBump{ 0%,100%{ transform:scale(1); } 45%{ transform:scale(1.16); border-color:var(--gold); color:#ffe082; } }
+      .led-info:empty, .waste-info:empty{ display:none; }
+
+      /* ---------- bottom hand dock: pinned cleanly to bottom, 2-lane support ---------- */
       .hand-zone{
-        position:sticky; bottom:0; z-index:55; margin-top:10px;
-        background:rgba(10,22,16,.96); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
-        border:1px solid var(--line); border-radius:16px; padding:8px 8px calc(8px + env(safe-area-inset-bottom));
-        box-shadow:0 -6px 20px rgba(0,0,0,.3);
-        transition:border-color .2s ease, box-shadow .2s ease;
+        flex:none; margin-top:8px; z-index:55;
+        background:#0a1610; border:1px solid var(--line); border-radius:16px;
+        padding:8px 8px 8px;
+        box-shadow:0 -6px 18px rgba(0,0,0,.35);
       }
-      .hand-zone.myturn{ border-color:var(--gold); box-shadow:0 -10px 30px rgba(0,0,0,.35), 0 0 0 1.5px var(--gold), 0 0 26px rgba(230,188,92,.30); }
-      .my-seat{ display:flex; align-items:center; gap:9px; padding:0 4px 2px; }
-      .my-seat .seat-media{ width:38px; height:38px; border-radius:50%; overflow:hidden; display:grid; place-items:center; background:#0a1a13; border:2px solid var(--line); flex:none; position:relative; }
+      .hand-zone.myturn{ border-color:var(--gold); box-shadow:0 -4px 18px rgba(0,0,0,.35), 0 0 0 1.5px var(--gold); }
+      .my-seat{ display:flex; align-items:center; gap:8px; padding:0 2px 2px; }
+      .my-seat .seat-media{ width:36px; height:36px; border-radius:50%; overflow:hidden; display:grid; place-items:center; background:#0a1a13; border:2px solid var(--line); flex:none; position:relative; }
       .my-seat .seat-media video{ width:100%; height:100%; object-fit:cover; display:block; }
-      .my-seat .seat-media .avatar{ width:100%; height:100%; font-size:14px; }
-      .my-seat .who{ min-width:0; }
-      .my-seat .who .nm{ font-weight:800; font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-      .my-seat .who .act{ font-size:11.5px; color:var(--muted); font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-      .my-seat .sp{ flex:1; }
+      .my-seat .seat-media .avatar{ width:100%; height:100%; font-size:13px; }
+      .my-seat .who{ min-width:0; flex:1; }
+      .my-seat .who .nm{ font-weight:800; font-size:13.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+      .my-seat .who .act{ font-size:11px; color:var(--muted); font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+      .my-seat .my-count-pill{ font-size:11.5px; font-weight:700; color:var(--muted); white-space:nowrap; }
       .turn-timer{
-        display:flex; align-items:center; gap:10px; width:100%; margin:8px auto 0;
-        background:rgba(0,0,0,.30); border:1px solid rgba(255,255,255,.20); border-radius:99px; padding:6px 14px;
+        display:flex; align-items:center; gap:8px; width:100%; margin:6px auto 0;
+        background:rgba(0,0,0,.28); border:1px solid rgba(255,255,255,.16); border-radius:99px; padding:4px 12px;
       }
-      .turn-timer .tt-label{ font-size:12.5px; font-weight:800; color:#eaf5e4; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-      .turn-timer .tt-bar{ flex:1; height:8px; border-radius:99px; background:rgba(255,255,255,.16); overflow:hidden; }
+      .turn-timer .tt-label{ font-size:12px; font-weight:800; color:#eaf5e4; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+      .turn-timer .tt-bar{ flex:1; height:7px; border-radius:99px; background:rgba(255,255,255,.16); overflow:hidden; }
       .turn-timer .tt-fill{ height:100%; background:var(--gold); border-radius:99px; transition:width .2s linear; }
-      .turn-timer .tt-sec{ font-family:var(--head-font); font-weight:800; font-size:15px; color:#fff; min-width:40px; text-align:right; }
-      .turn-timer.urgent{ border-color:var(--danger); animation:ttPulse .5s ease-in-out infinite alternate; }
+      .turn-timer .tt-sec{ font-family:var(--head-font); font-weight:800; font-size:14px; color:#fff; min-width:34px; text-align:right; }
+      .turn-timer.urgent{ border-color:var(--danger); }
       .turn-timer.urgent .tt-fill{ background:var(--danger); }
       .turn-timer.urgent .tt-sec{ color:#ffb4ac; }
-      @keyframes ttPulse{ from{ box-shadow:0 0 0 0 rgba(228,87,79,0); } to{ box-shadow:0 0 0 3px rgba(228,87,79,.35); } }
-      .turn-hint{ text-align:center; font-weight:800; font-size:15px; min-height:24px; margin-top:6px; }
+      .turn-hint{ text-align:center; font-weight:800; font-size:13px; min-height:18px; margin-top:5px; }
       .turn-hint.mine{ color:var(--gold); }
-      .hand{ display:flex; justify-content:center; align-items:flex-end; padding:10px 2px 2px; min-height:96px; max-width:860px; margin:0 auto; width:100%; }
+      .hand{
+        display:flex; flex-direction:column; align-items:center; gap:7px;
+        padding:13px 2px 2px; min-height:90px; max-width:860px; margin:0 auto; width:100%;
+      }
+      .hand-row{
+        display:flex; justify-content:center; align-items:flex-end; width:100%;
+      }
       .hand .pcard{
         --w:var(--cw,64px);
-        transition:transform .16s cubic-bezier(.2,.9,.3,1.2), box-shadow .16s ease, opacity .16s ease;
+        transition:transform .14s ease, box-shadow .14s ease, opacity .14s ease;
         cursor:pointer; will-change:transform;
       }
-      .hand .pcard.suit-gap{ margin-left:calc(var(--gap,0px) + 7px) !important; }
-      .hand .pcard:hover{ transform:translateY(-8px); }
-      .hand .pcard.sel{ transform:translateY(-18px); box-shadow:0 0 0 2.5px var(--gold), 0 12px 20px rgba(0,0,0,.45); z-index:60 !important; }
-      .hand .pcard.dim{ opacity:.55; }
-      .hand .pcard.deal{ animation:dealIn .3s ease both; }
-      .actions{ display:flex; gap:10px; justify-content:center; margin-top:8px; flex-wrap:wrap; }
-      .log{
-        margin-top:10px; background:transparent; border:1px solid var(--line); border-radius:12px;
-        padding:7px 12px; max-height:64px; overflow-y:auto; font-size:12.5px; color:var(--muted);
-      }
-      /* Horizontal/landscape wala plan cancel hai (user ka faisla): game hamesha
-         vertical (portrait) layout mein chalti hai — wahi ek saaf layout har
-         screen par, phone ghuma bhi do to yehi vertical table dikhegi. */
-      .log div{ padding:2px 0; border-bottom:1px dashed #1d3527; }
-      .log div:last-child{ border-bottom:none; }
-      .log b{ color:var(--ink); }
-      /* ---------- chat drawer + FAB ---------- */
-      .chat-fab{
-        position:fixed; right:14px; bottom:calc(14px + env(safe-area-inset-bottom)); z-index:80;
-        display:none; align-items:center; gap:8px; border:1.5px solid #8a6420; border-radius:99px;
+      .hand .pcard.suit-gap{ margin-left:calc(var(--gap,0px) + 6px) !important; }
+      .hand .pcard.sel{ transform:translateY(-14px); box-shadow:0 0 0 2.5px var(--gold), 0 10px 18px rgba(0,0,0,.45); z-index:60 !important; }
+      .hand .pcard.dim{ opacity:.52; }
+      .hand .pcard.deal{ animation:dealIn .25s ease both; }
+      .actions{ display:flex; gap:8px; justify-content:center; align-items:center; margin-top:6px; flex-wrap:wrap; }
+
+      /* ---------- single unified Chat / Fun / Log button & drawer ---------- */
+      .chat-dock-btn{
+        display:inline-flex; align-items:center; gap:6px; border:1px solid #8a6420; border-radius:99px;
         background:linear-gradient(180deg,#f0cd76, var(--gold) 55%, var(--gold-deep)); color:#241a04;
-        font-weight:800; font-size:14.5px; padding:11px 18px; min-height:48px;
-        box-shadow:0 10px 26px rgba(0,0,0,.5);
+        font-weight:800; font-size:12.5px; padding:6px 12px; min-height:38px; flex:none;
+        box-shadow:0 4px 12px rgba(0,0,0,.35);
       }
-      .chat-fab.show{ display:inline-flex; }
-      .chat-fab:active{ transform:scale(.96); }
+      .chat-dock-btn:active{ transform:scale(.96); }
       .chat-badge{
-        background:var(--danger); color:#fff; font-size:11.5px; font-weight:800; line-height:1;
-        min-width:20px; height:20px; border-radius:99px; display:none; place-items:center; padding:0 5px;
+        background:var(--danger); color:#fff; font-size:11px; font-weight:800; line-height:1;
+        min-width:18px; height:18px; border-radius:99px; display:none; place-items:center; padding:0 5px;
       }
       .chat-badge.on{ display:grid; }
-      .chat-drawer{
-        position:fixed; inset:0; z-index:110; display:none;
-      }
+      .chat-drawer{ position:fixed; inset:0; z-index:110; display:none; }
       .chat-drawer.open{ display:block; }
-      .chat-drawer .scrim{ position:absolute; inset:0; background:rgba(3,8,5,.66); }
+      .chat-drawer .scrim{ position:absolute; inset:0; background:rgba(3,8,5,.68); }
       .chat-drawer .sheet2{
-        position:absolute; left:0; right:0; bottom:0; max-height:74dvh; display:flex; flex-direction:column;
+        position:absolute; left:0; right:0; bottom:0; max-height:78dvh; display:flex; flex-direction:column;
         background:var(--panel); border:1px solid var(--line); border-bottom:none;
         border-radius:22px 22px 0 0; padding:14px 14px calc(14px + env(safe-area-inset-bottom));
-        animation:up .25s ease both;
+        animation:up .22s ease both;
       }
       @media (min-width:700px){
-        .chat-drawer .sheet2{ left:auto; width:400px; top:0; max-height:none; border-radius:0; border-bottom:1px solid var(--line); animation:drawerIn .25s ease both; }
+        .chat-drawer .sheet2{ left:auto; width:400px; top:0; max-height:none; border-radius:0; border-bottom:1px solid var(--line); animation:drawerIn .22s ease both; }
         @keyframes drawerIn{ from{ transform:translateX(40px); opacity:.4; } to{ transform:none; opacity:1; } }
       }
-      .chat-drawer .d-head{ display:flex; align-items:center; gap:10px; margin-bottom:6px; }
-      .chat-drawer .d-head h3{ font-size:18px; flex:1; }
+      .chat-drawer .d-head{ display:flex; align-items:center; gap:10px; margin-bottom:8px; }
+      .chat-drawer .d-head h3{ font-size:17.5px; flex:1; }
+      .drawer-tabs{ display:flex; gap:6px; margin-bottom:8px; }
+      .drawer-tabs button{
+        flex:1; min-height:38px; border-radius:10px; border:1px solid var(--line);
+        background:#0a1a13; color:var(--muted); font-weight:800; font-size:13px; padding:6px 8px;
+      }
+      .drawer-tabs button.on{ background:var(--gold); color:#241a04; border-color:#8a6420; }
+      .drawer-pane{ display:none; flex-direction:column; min-height:0; overflow-y:auto; }
+      .drawer-pane.on{ display:flex; }
       .chat-drawer .typing-line{ font-size:12.5px; color:var(--gold); font-weight:700; min-height:18px; }
-      .chat-drawer .chat-panel{ margin-top:6px; border:none; padding:0; background:transparent; display:flex; flex-direction:column; min-height:0; }
-      .chat-drawer .chat-log{ max-height:44dvh; }
+      .chat-drawer .chat-panel{ margin-top:4px; border:none; padding:0; background:transparent; display:flex; flex-direction:column; min-height:0; }
+      .chat-drawer .chat-log{ max-height:42dvh; }
       @media (min-width:700px){ .chat-drawer .chat-log{ max-height:none; flex:1; } }
+      .log{
+        background:#0a1a13; border:1px solid var(--line); border-radius:12px;
+        padding:8px 12px; max-height:46dvh; overflow-y:auto; font-size:13px; color:var(--muted);
+      }
+      .log div{ padding:4px 0; border-bottom:1px dashed #1d3527; }
+      .log div:last-child{ border-bottom:none; }
+      .log b{ color:var(--ink); }
 
       /* ---------- modals ---------- */
       .modal{
@@ -438,7 +498,7 @@
       .modal .sheet{
         background:var(--panel); border:1px solid var(--line); border-bottom:none;
         border-radius:22px 22px 0 0; width:100%; max-width:640px; max-height:88dvh; overflow-y:auto;
-        padding:22px 20px 30px; animation:up .25s ease both;
+        padding:22px 20px 30px; animation:up .22s ease both;
       }
       @media (min-width:700px){ .modal{ align-items:center; padding:20px; } .modal .sheet{ border-radius:22px; border-bottom:1px solid var(--line); } }
       @keyframes up{ from{ transform:translateY(24px); opacity:.4; } to{ transform:none; opacity:1; } }
@@ -481,25 +541,22 @@
       .credit b{ color:var(--gold); font-family:var(--head-font); font-size:15.5px; letter-spacing:.02em; }
 
       /* ---------- fun: reactions / taunts / confetti ---------- */
-      .fun-bar{ margin-top:10px; background:transparent; border:1px solid var(--line); border-radius:12px; padding:7px 10px; }
-      .fun-bar .react-row, .fun-bar .taunt-row{ flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; padding-bottom:2px; }
-      .fun-bar .react-row::-webkit-scrollbar, .fun-bar .taunt-row::-webkit-scrollbar{ display:none; }
-      .fun-bar .taunt-chip{ flex:none; }
-      .fun-bar .lbl2{ font-size:12px; font-weight:800; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; margin:2px 0 7px; }
-      .react-row{ display:flex; gap:6px; flex-wrap:wrap; }
+      .fun-drawer-box{ display:flex; flex-direction:column; gap:8px; }
+      .fun-drawer-box .lbl2{ font-size:11.5px; font-weight:800; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; margin:2px 0 4px; }
+      .react-row{ display:grid; grid-template-columns:repeat(4, 1fr); gap:8px; }
       .react-btn{
-        font-size:21px; line-height:1; background:#0a1a13; border:1px solid var(--line); border-radius:11px;
-        width:46px; height:42px; display:grid; place-items:center; padding:0;
+        font-size:22px; line-height:1; background:#0a1a13; border:1px solid var(--line); border-radius:11px;
+        height:44px; display:grid; place-items:center; padding:0;
         transition:transform .1s ease, border-color .15s ease;
       }
-      .react-btn:active{ transform:scale(1.25); border-color:var(--gold); }
+      .react-btn:active{ transform:scale(1.18); border-color:var(--gold); }
       .taunt-row{ display:flex; gap:6px; flex-wrap:wrap; margin-top:2px; }
       .taunt-chip{
         background:#0a1a13; border:1px solid var(--line); color:var(--ink); border-radius:99px;
         padding:7px 12px; font-size:13px; font-weight:700; min-height:36px;
       }
       .taunt-chip:active{ transform:scale(.96); border-color:var(--gold); }
-      .fun-feed{ display:grid; gap:6px; margin-top:10px; }
+      .fun-feed{ display:grid; gap:6px; margin-top:4px; }
       .fun-feed:empty{ display:none; }
       /* ---------- chat: apna likha hua message ---------- */
       .chat-panel{ background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:10px 12px; margin-top:14px; }
@@ -508,7 +565,7 @@
       .chat-log:empty{ display:none; }
       .chat-msg{
         background:#0a1a13; border:1px solid var(--line); border-radius:12px;
-        padding:7px 11px; font-size:14px; overflow-wrap:anywhere; animation:dealIn .25s ease both;
+        padding:7px 11px; font-size:14px; overflow-wrap:anywhere; animation:dealIn .22s ease both;
       }
       .chat-msg .who{ font-weight:800; color:var(--gold); margin-right:7px; }
       .chat-msg.me{ border-color:var(--gold-deep); background:#14231a; }
@@ -517,7 +574,7 @@
       .chat-row .btn{ flex:none; }
       .bubble{
         display:flex; gap:8px; align-items:flex-start; background:#0a1a13; border:1px solid var(--line);
-        border-radius:12px; padding:8px 11px; font-size:14px; animation:dealIn .25s ease both;
+        border-radius:12px; padding:8px 11px; font-size:14px; animation:dealIn .22s ease both;
       }
       .bubble .who{ font-weight:800; color:var(--gold); flex:none; }
       .bubble .emo{ font-size:19px; line-height:1.25; }
@@ -525,6 +582,15 @@
         position:absolute; z-index:30; pointer-events:none; font-size:38px; line-height:1;
         animation:floatUp 1.6s ease-out both; text-shadow:0 4px 14px rgba(0,0,0,.5);
       }
+      .float-taunt{
+        position:absolute; left:50%; bottom:16px; transform:translateX(-50%); z-index:31; pointer-events:none;
+        background:rgba(10,22,16,.92); border:1px solid var(--gold-deep); color:var(--ink);
+        border-radius:99px; padding:5px 12px; font-size:12.5px; font-weight:700; max-width:86%;
+        white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+        box-shadow:0 6px 16px rgba(0,0,0,.45); animation:tauntUp 2.3s ease-out both;
+      }
+      .float-taunt b{ color:var(--gold); margin-right:5px; }
+      @keyframes tauntUp{ 0%{ opacity:0; transform:translate(-50%, 10px) scale(.92); } 14%{ opacity:1; transform:translate(-50%, 0) scale(1); } 80%{ opacity:1; transform:translate(-50%, -18px); } 100%{ opacity:0; transform:translate(-50%, -32px); } }
       @keyframes floatUp{ 0%{ transform:translateY(10px) scale(.6) rotate(-8deg); opacity:0; } 15%{ opacity:1; transform:translateY(0) scale(1.15) rotate(4deg); } 100%{ transform:translateY(-130px) scale(1) rotate(-4deg); opacity:0; } }
       #confetti-canvas{ position:fixed; inset:0; width:100%; height:100%; pointer-events:none; z-index:300; }
       .re-funny{
@@ -564,7 +630,7 @@
           <p>Room banao, code WhatsApp par bhejo, dost kahin se bhi join kar lein. Camera aur mic bhi on kar sakte ho — live voice/video chat ke saath.</p>
           <button class="btn btn-gold" id="btn-create-room">Room Banao</button>
           <div class="join-row">
-            <input class="field" id="inp-code" maxlength="5" placeholder="CODE" autocomplete="off" />
+            <input class="field" id="inp-code" maxlength="160" placeholder="CODE ya Link" autocomplete="off" />
             <button class="btn" id="btn-join-room">Join</button>
           </div>
         </section>
@@ -708,6 +774,10 @@
       <div class="panel">
         <div class="small muted" style="text-align:center;font-weight:700">ROOM CODE — doston ko WhatsApp par bhej do</div>
         <div class="room-code" id="lobby-code">·····</div>
+        <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:2px 0 12px">
+          <button class="btn btn-sm" id="btn-copy-code">Code Copy Karo</button>
+          <button class="btn btn-sm btn-gold" id="btn-share-room">Link Share Karo</button>
+        </div>
         <div id="video-zone-lobby"></div>
         <div id="chat-zone-lobby"></div>
         <div class="av-controls">
@@ -769,26 +839,44 @@
     <!-- ============ GAME ============ -->
     <main class="screen" id="scr-game">
       <div class="g-top">
-        <span class="title">Bhabhi Thulla</span>
-        <span class="muted small" id="g-round">Round 1</span>
-        <span class="muted small" id="g-match"></span>
-        <div class="sp"></div>
-        <button class="icon-btn" id="btn-score" title="Scoreboard" aria-label="Scoreboard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg></button>
-        <button class="icon-btn" id="btn-sound" title="Sound" aria-label="Sound on/off"></button>
-        <button class="icon-btn" id="btn-voice" title="Voice lines (Hindi/Urdu) on/off" aria-label="Voice lines on/off"></button>
-        <button class="icon-btn" id="btn-cam-game" title="Camera" aria-label="Camera on/off"></button>
-        <button class="icon-btn" id="btn-mic-game" title="Mic" aria-label="Mic on/off"></button>
-        <button class="btn btn-sm btn-danger" id="btn-leave-game">Chhoro</button>
+        <div class="g-top-meta">
+          <div class="g-top-row1">
+            <span class="title">Bhabhi Thulla</span>
+            <span class="muted small" id="g-round">Round 1</span>
+          </div>
+          <span class="muted small" id="g-match"></span>
+        </div>
+        <div class="g-top-actions">
+          <button class="icon-btn" id="btn-score" title="Scoreboard" aria-label="Scoreboard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg></button>
+          <button class="icon-btn hidden" id="btn-cam-game" title="Camera" aria-label="Camera on/off"></button>
+          <button class="icon-btn hidden" id="btn-mic-game" title="Mic" aria-label="Mic on/off"></button>
+          <button class="icon-btn" id="btn-game-menu" title="Settings" aria-label="Game Settings" aria-expanded="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.08a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          </button>
+          <button class="btn btn-sm btn-danger" id="btn-leave-game">Chhoro</button>
+          <div class="g-menu-pop" id="g-menu-pop" role="menu">
+            <button class="g-menu-item" id="btn-sound" role="menuitem" aria-label="Sound on/off"></button>
+            <button class="g-menu-item" id="btn-voice" role="menuitem" aria-label="Voice lines on/off"></button>
+            <button class="g-menu-item" id="btn-rules-game" role="menuitem">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+              <span>Game Rules</span>
+            </button>
+          </div>
+        </div>
       </div>
       <div id="video-zone-game"></div>
-      <div class="table-stage">
+      <div class="table-stage" id="table-stage">
         <div class="opps" id="g-opps"></div>
         <div class="table-wrap">
-          <div class="banner" id="g-banner">Cards baant rahe hain…</div>
-          <div class="subbanner" id="g-sub"></div>
+          <div class="table-head">
+            <div class="banner" id="g-banner">Cards baant rahe hain…</div>
+            <div class="subbanner" id="g-sub"></div>
+          </div>
           <div class="trick" id="g-trick"></div>
-          <div class="led-info" id="g-led"></div>
-          <div class="waste-info" id="g-waste"></div>
+          <div class="table-foot">
+            <span class="led-info" id="g-led"></span>
+            <span class="waste-info" id="g-waste"></span>
+          </div>
         </div>
       </div>
       <div class="hand-zone" id="hand-zone">
@@ -798,8 +886,11 @@
             <div class="nm" id="my-name">Tum</div>
             <div class="act" id="my-action">Baari ka wait…</div>
           </div>
-          <div class="sp"></div>
-          <span class="muted small" id="my-count"></span>
+          <span class="my-count-pill" id="my-count"></span>
+          <button class="chat-dock-btn" id="btn-chat-open" aria-label="Chat aur Fun kholo">
+            <span>💬 Chat</span>
+            <span class="chat-badge" id="chat-badge">0</span>
+          </button>
         </div>
         <div class="turn-timer hidden" id="g-timer" role="timer" aria-label="Baari ka bacha hua time">
           <span class="tt-label" id="g-timer-label">⏱ Baari</span>
@@ -808,54 +899,64 @@
         </div>
         <div class="turn-hint" id="g-hint"></div>
         <div class="hand" id="g-hand"></div>
-        <div class="actions">
+        <div class="actions hidden" id="hand-actions">
           <button class="btn btn-gold hidden" id="btn-play">Card Khelo</button>
           <button class="btn hidden" id="btn-steal">Left Wale ke Pattay Lo</button>
         </div>
       </div>
-      <div class="fun-bar" id="fun-bar">
-        <div class="lbl2">Reactions — tap karo, sab ko dikhega</div>
-        <div class="react-row" id="react-row">
-          <button class="react-btn" data-r="😂" aria-label="Reaction: hansna">😂</button>
-          <button class="react-btn" data-r="😮" aria-label="Reaction: hairan">😮</button>
-          <button class="react-btn" data-r="🔥" aria-label="Reaction: aag">🔥</button>
-          <button class="react-btn" data-r="👏" aria-label="Reaction: taali">👏</button>
-          <button class="react-btn" data-r="🎉" aria-label="Reaction: jashn">🎉</button>
-          <button class="react-btn" data-r="😡" aria-label="Reaction: gussa">😡</button>
-          <button class="react-btn" data-r="😴" aria-label="Reaction: neend">😴</button>
-          <button class="react-btn" data-r="❤️" aria-label="Reaction: dil">❤️</button>
-        </div>
-        <div class="lbl2" style="margin-top:10px">Taunts — ek tap, seedha table par</div>
-        <div class="taunt-row" id="taunt-row">
-          <button class="taunt-chip" data-t="Thulla incoming! 😂">Thulla incoming! 😂</button>
-          <button class="taunt-chip" data-t="Bach ke rehna, meri baari hai!">Bach ke rehna!</button>
-          <button class="taunt-chip" data-t="Ye trick meri hai 😎">Ye trick meri hai 😎</button>
-          <button class="taunt-chip" data-t="Bhabhi tu hi banega, dekh lena!">Bhabhi tu hi banega!</button>
-          <button class="taunt-chip" data-t="Chai piyo, tension nahi ☕">Chai piyo ☕</button>
-          <button class="taunt-chip" data-t="Last card… dua karo! 🤲">Last card… dua karo! 🤲</button>
-          <button class="taunt-chip" data-t="Kya card phenka hai, wah! 👏">Wah, kya card! 👏</button>
-          <button class="taunt-chip" data-t="Main to Get Away hone wala hoon 🏃">Main to gaya 🏃</button>
-        </div>
-        <div class="fun-feed" id="fun-feed" aria-live="polite"></div>
-      </div>
-      <div class="log" id="g-log"></div>
-      <button class="chat-fab" id="btn-chat-open" aria-label="Chat kholo">💬 Chat <span class="chat-badge" id="chat-badge">0</span></button>
-      <div class="chat-drawer" id="chat-drawer" role="dialog" aria-modal="true" aria-label="Chat">
+      <div class="chat-drawer" id="chat-drawer" role="dialog" aria-modal="true" aria-label="Chat aur Fun">
         <div class="scrim" id="chat-scrim"></div>
         <div class="sheet2">
           <div class="d-head">
-            <h3>💬 Doston se Chat</h3>
+            <h3>💬 Chat, Reactions &amp; Log</h3>
             <button class="btn btn-sm btn-ghost" id="btn-chat-close">Band Karo ✕</button>
           </div>
-          <div class="typing-line" id="typing-line"></div>
-          <div id="chat-zone-game">
-            <div class="chat-panel" id="chat-panel">
-              <div class="chat-log" id="chat-log" aria-live="polite"></div>
-              <div class="chat-row">
-                <input class="field" id="chat-input" maxlength="200" placeholder="Apna message likho…" autocomplete="off" enterkeyhint="send" aria-label="Chat message likho" />
-                <button class="btn btn-gold" id="btn-chat-send">Bhejo</button>
+          <div class="drawer-tabs" id="drawer-tabs" role="tablist">
+            <button class="on" data-tab="chat" role="tab" aria-selected="true">💬 Chat</button>
+            <button data-tab="fun" role="tab" aria-selected="false">😂 Emojis &amp; Taunts</button>
+            <button data-tab="log" role="tab" aria-selected="false">📜 Log</button>
+          </div>
+          <div class="drawer-pane on" id="pane-chat">
+            <div class="typing-line" id="typing-line"></div>
+            <div id="chat-zone-game">
+              <div class="chat-panel" id="chat-panel">
+                <div class="chat-log" id="chat-log" aria-live="polite"></div>
+                <div class="chat-row">
+                  <input class="field" id="chat-input" maxlength="200" placeholder="Apna message likho…" autocomplete="off" enterkeyhint="send" aria-label="Chat message likho" />
+                  <button class="btn btn-gold" id="btn-chat-send">Bhejo</button>
+                </div>
               </div>
             </div>
+          </div>
+          <div class="drawer-pane" id="pane-fun">
+            <div class="fun-drawer-box">
+              <div class="lbl2">Reactions — tap karo, table par dikhega</div>
+              <div class="react-row" id="react-row">
+                <button class="react-btn" data-r="😂" aria-label="Reaction: hansna">😂</button>
+                <button class="react-btn" data-r="😮" aria-label="Reaction: hairan">😮</button>
+                <button class="react-btn" data-r="🔥" aria-label="Reaction: aag">🔥</button>
+                <button class="react-btn" data-r="👏" aria-label="Reaction: taali">👏</button>
+                <button class="react-btn" data-r="🎉" aria-label="Reaction: jashn">🎉</button>
+                <button class="react-btn" data-r="😡" aria-label="Reaction: gussa">😡</button>
+                <button class="react-btn" data-r="😴" aria-label="Reaction: neend">😴</button>
+                <button class="react-btn" data-r="❤️" aria-label="Reaction: dil">❤️</button>
+              </div>
+              <div class="lbl2" style="margin-top:6px">Taunts — ek tap, seedha bhejo</div>
+              <div class="taunt-row" id="taunt-row">
+                <button class="taunt-chip" data-t="Thulla incoming! 😂">Thulla incoming! 😂</button>
+                <button class="taunt-chip" data-t="Bach ke rehna, meri baari hai!">Bach ke rehna!</button>
+                <button class="taunt-chip" data-t="Ye trick meri hai 😎">Ye trick meri hai 😎</button>
+                <button class="taunt-chip" data-t="Bhabhi tu hi banega, dekh lena!">Bhabhi tu hi banega!</button>
+                <button class="taunt-chip" data-t="Chai piyo, tension nahi ☕">Chai piyo ☕</button>
+                <button class="taunt-chip" data-t="Last card… dua karo! 🤲">Last card… dua karo! 🤲</button>
+                <button class="taunt-chip" data-t="Kya card phenka hai, wah! 👏">Wah, kya card! 👏</button>
+                <button class="taunt-chip" data-t="Main to Get Away hone wala hoon 🏃">Main to gaya 🏃</button>
+              </div>
+              <div class="fun-feed" id="fun-feed" aria-live="polite"></div>
+            </div>
+          </div>
+          <div class="drawer-pane" id="pane-log">
+            <div class="log" id="g-log"></div>
           </div>
         </div>
       </div>
@@ -1153,12 +1254,19 @@
         trick: [], waste: [], ledSuit: null, leader: -1, turn: -1,
         trickNo: 1, firstTrick: true, phase: "playing",
         outCount: 0, bhabhi: -1, forcedCard: null, canSteal: false,
+        voids: players.map(() => ({ s: false, h: false, d: false, c: false })),
         displayTrick: null, displayEvent: null, log: []
       };
       const holder = players.findIndex((p) => p.hand.some((c) => c.id === "s14"));
       st.leader = holder; st.turn = holder; st.canSteal = true;
       pushLog(st, "<b>" + players[holder].name + "</b> ke paas A♠ hai — wohi pehli trick lead karega.");
       return st;
+    }
+    function ensureVoids(st) {
+      if (!st.voids || st.voids.length !== st.players.length) {
+        st.voids = st.players.map(() => ({ s: false, h: false, d: false, c: false }));
+      }
+      return st.voids;
     }
     function pushLog(st, html) { st.log.push(html); if (st.log.length > 60) st.log.shift(); }
 
@@ -1202,6 +1310,7 @@
           const wi = Math.floor(Math.random() * st.waste.length);
           const c = st.waste.splice(wi, 1)[0];
           lead.hand.push(c); st.forcedCard = c.id;
+          ensureVoids(st)[nextLeader][c.suit] = false;
           st.displayEvent = { type: "power", pid: nextLeader, card: c };
           pushLog(st, "<b>" + lead.name + "</b> Power ke saath phas gaya — waste pile se <b>" + cardName(c) + "</b> utha kar lead karega.");
         } else {
@@ -1229,6 +1338,8 @@
       const cards = st.trick.map((t) => t.card);
       const thullaCard = st.trick[st.trick.length - 1].card;
       picker.hand.push.apply(picker.hand, cards); sortHand(picker.hand);
+      const voids = ensureVoids(st);
+      cards.forEach((c) => { voids[win.pid][c.suit] = false; });
       st.displayTrick = st.trick.slice();
       st.displayEvent = { type: "thulla", by: thullaPid, picker: win.pid, count: cards.length, card: thullaCard, winnerPid: win.pid };
       pushLog(st, "<b>" + st.players[thullaPid].name + "</b> ne THULLA kiya (" + cardName(thullaCard) + ") — <b>" + picker.name + "</b> ne " + cards.length + " cards uthaye.");
@@ -1258,6 +1369,7 @@
       const card = p.hand.splice(ci, 1)[0];
       const isLead = st.trick.length === 0;
       if (isLead) { st.ledSuit = card.suit; st.leader = pid; st.canSteal = false; if (st.forcedCard === cardId) st.forcedCard = null; }
+      else if (card.suit !== st.ledSuit) { ensureVoids(st)[pid][st.ledSuit] = true; }
       st.trick.push({ pid: pid, card: card });
       const isThulla = !isLead && card.suit !== st.ledSuit && !(st.firstTrick && st.settings.variant === "pak");
       if (isThulla) { resolveThulla(st, pid); return { type: "thulla" }; }
@@ -1277,6 +1389,7 @@
       st.players[pid].hand.push.apply(st.players[pid].hand, target.hand);
       const count = target.hand.length;
       target.hand = []; sortHand(st.players[pid].hand);
+      ensureVoids(st)[pid] = { s: false, h: false, d: false, c: false };
       st.displayEvent = { type: "steal", by: pid, from: t, count: count };
       pushLog(st, "<b>" + st.players[pid].name + "</b> ne <b>" + target.name + "</b> ke saare " + count + " pattay le liye!");
       markOut(st, target);
@@ -1287,48 +1400,196 @@
     }
 
     /* ================= bot AI ================= */
+    function botUnseenBySuit(st, pid) {
+      const seen = new Set();
+      st.waste.forEach((c) => seen.add(c.id));
+      st.trick.forEach((t) => seen.add(t.card.id));
+      st.players[pid].hand.forEach((c) => seen.add(c.id));
+      const out = {};
+      for (const s of SUITS) {
+        const ranks = [];
+        for (let r = 2; r <= 14; r++) if (!seen.has(s + r)) ranks.push(r);
+        out[s] = ranks;
+      }
+      return out;
+    }
+    function botActorsAfter(st, pid) {
+      const n = st.players.length;
+      const list = [];
+      for (let k = 1; k < n; k++) {
+        const i = (pid + k) % n;
+        if (st.players[i].out) continue;
+        if (st.trick.some((t) => t.pid === i)) continue;
+        list.push(i);
+      }
+      return list;
+    }
     function botChooseCard(st, pid) {
       const legal = legalPlays(st, pid);
       if (!legal.length) return null;
       if (legal.length === 1) return legal[0];
       const smart = st.settings.difficulty !== "easy";
       const p = st.players[pid];
-      if (st.trick.length === 0) {
-        // Lead: lowest card; smart bots avoid wasting an Ace lead when they have lower cards
-        const sorted = legal.slice().sort((a, b) => a.rank - b.rank);
-        if (!smart) return sorted[0];
-        const activeCount = st.players.filter((x) => !x.out).length;
-        if (activeCount === 2 && p.hand.length <= 2) return sorted[sorted.length - 1]; // endgame: shed the big one
-        return sorted[0];
+
+      // Easy mode: simple play
+      if (!smart) {
+        if (st.trick.length === 0) return legal.slice().sort((a, b) => a.rank - b.rank)[0];
+        const followEasy = legal.filter((c) => c.suit === st.ledSuit);
+        if (followEasy.length) return followEasy.slice().sort((a, b) => a.rank - b.rank)[0];
+        return legal[Math.floor(Math.random() * legal.length)];
       }
+
+      const voids = ensureVoids(st);
+      const unseen = botUnseenBySuit(st, pid);
+      const actors = botActorsAfter(st, pid);
+      const isPakFirst = st.firstTrick && st.settings.variant === "pak";
+
+      // 1) LEADING
+      if (st.trick.length === 0) {
+        const opp1 = actors[0];
+        const minOppHand = actors.length ? Math.min.apply(null, actors.map((op) => st.players[op].hand.length)) : 99;
+        const suitCounts = { s: 0, h: 0, d: 0, c: 0 };
+        p.hand.forEach((c) => { suitCounts[c.suit]++; });
+
+        // Special 1v1 endgame (when opponent still has >=2 cards)
+        if (actors.length === 1 && p.hand.length === 2 && st.players[opp1].hand.length >= 2) {
+          const [c0, c1] = legal.slice().sort((a, b) => a.rank - b.rank);
+          if (c0.suit === c1.suit && !voids[opp1][c0.suit] && unseen[c0.suit].length >= 2) {
+            return c1; // force opp to spend lower card now so last card c0 forces opp to overtake
+          }
+          if (c0.suit !== c1.suit) {
+            const c1HigherOut = unseen[c1.suit].filter((r) => r > c1.rank).length;
+            const c0HigherOut = unseen[c0.suit].filter((r) => r > c0.rank).length;
+            if (c1HigherOut === 0 && !voids[opp1][c1.suit] && unseen[c1.suit].length >= 2 && c0HigherOut > 0) {
+              return c1; // shed unbeatable high card before final exit card
+            }
+          }
+        }
+
+        let best = legal[0], bestScore = -1e9;
+        for (const c of legal) {
+          const s = c.suit;
+          const pool = unseen[s];
+          const remOut = pool.length;
+          let higherOut = 0, lowerOut = 0;
+          for (let i = 0; i < pool.length; i++) {
+            if (pool[i] > c.rank) higherOut++;
+            else if (pool[i] < c.rank) lowerOut++;
+          }
+          const opp1Void = opp1 != null && !!voids[opp1][s];
+          const knownVoidCount = actors.filter((op) => !!voids[op][s]).length;
+          let score = 0;
+
+          // Void & Thulla protection
+          if (opp1Void) score -= 600;
+          else if (remOut === 0) score -= 550;
+          else if (remOut < actors.length) {
+            score -= (higherOut === 0 ? 420 : 165 + (actors.length - remOut) * 35);
+          }
+
+          if (knownVoidCount > 0 && !opp1Void) {
+            if (higherOut === 0 || c.rank >= 11) score -= 300;
+            else if (lowerOut === 0 && higherOut >= 2 && st.players[opp1].hand.length >= 3) score -= 25;
+            else score -= 95;
+          }
+
+          // Clean trick likelihood
+          if (knownVoidCount === 0 && remOut >= actors.length) {
+            score += 120;
+            if (remOut >= actors.length * 2) score += 35;
+          }
+
+          // Passing Power vs holding Power trap
+          if (higherOut === 0) {
+            score -= (p.hand.length <= 3 && knownVoidCount === 0 && remOut >= actors.length && actors.length >= 2) ? 30 : 115;
+          } else {
+            if (lowerOut === 0) score += 85; // nobody can duck under c
+            else score += Math.max(0, 48 - lowerOut * 11);
+            score += Math.min(higherOut, 6) * 10;
+            score += (15 - c.rank) * 2;
+          }
+
+          // Suit shape management
+          if (suitCounts[s] >= 3) score += 12;
+          else if (suitCounts[s] === 1 && c.rank <= 6 && knownVoidCount === 0 && remOut >= actors.length) score += 22;
+
+          // Trap 1-card opponent with Power Problem instead of letting them duck out
+          if (minOppHand === 1) score -= c.rank * 3;
+
+          if (score > bestScore) { bestScore = score; best = c; }
+        }
+        return best;
+      }
+
+      // 2) FOLLOWING SUIT
       const led = st.ledSuit;
       const follow = legal.filter((c) => c.suit === led);
       if (follow.length) {
         const curMax = Math.max.apply(null, st.trick.filter((t) => t.card.suit === led).map((t) => t.card.rank));
-        if (smart) {
-          const below = follow.filter((c) => c.rank < curMax).sort((a, b) => b.rank - a.rank);
-          if (below.length) return below[0]; // shed highest card that stays under current winner
-        }
-        return follow.slice().sort((a, b) => a.rank - b.rank)[0];
+        const below = follow.filter((c) => c.rank < curMax).sort((a, b) => b.rank - a.rank);
+        if (below.length) return below[0]; // shed biggest safe card strictly under current winner
+
+        const above = follow.filter((c) => c.rank > curMax).sort((a, b) => a.rank - b.rank);
+        const isLast = actors.length === 0;
+        if (isLast || isPakFirst) return above[above.length - 1]; // guaranteed clean win: dump highest card!
+
+        // Check if anyone left to act can overtake our lowest winning card
+        const higherAboveLowest = unseen[led].filter((r) => r > above[0].rank).length;
+        if (higherAboveLowest === 0) return above[above.length - 1]; // nobody can overtake anyway -> dump highest card
+        return above[0]; // give downstream players a chance to overtake and absorb Power/Thulla
       }
-      // Thulla: shed the highest card of the longest side suit
-      if (!smart) return legal[Math.floor(Math.random() * legal.length)];
-      const bySuit = {};
-      legal.forEach((c) => { (bySuit[c.suit] = bySuit[c.suit] || []).push(c); });
-      let bestSuit = null, bestLen = -1;
-      Object.keys(bySuit).forEach((s) => { if (bySuit[s].length > bestLen) { bestLen = bySuit[s].length; bestSuit = s; } });
-      return bySuit[bestSuit].slice().sort((a, b) => b.rank - a.rank)[0];
+
+      // 3) THULLA / OFF-SUIT PLAY
+      const suitCounts = { s: 0, h: 0, d: 0, c: 0 };
+      p.hand.forEach((c) => { suitCounts[c.suit]++; });
+      const curWin = trickWinner(st);
+      const pickerPid = curWin ? curWin.pid : -1;
+
+      if (isPakFirst) {
+        // Free trick (no pickup): dump biggest danger card & try to create a void
+        let best = legal[0], bestScore = -1e9;
+        for (const c of legal) {
+          const cnt = suitCounts[c.suit];
+          const unseenHigher = unseen[c.suit].filter((r) => r > c.rank).length;
+          let score = c.rank * 10;
+          if (cnt === 1) score += 22;
+          else if (cnt === 2) score += 10;
+          if (unseenHigher === 0) score += 15;
+          if (score > bestScore) { bestScore = score; best = c; }
+        }
+        return best;
+      }
+
+      // Real Thulla: dump highest bomb cards onto picker & create voids where helpful
+      let best = legal[0], bestScore = -1e9;
+      for (const c of legal) {
+        const cnt = suitCounts[c.suit];
+        const unseenHigher = unseen[c.suit].filter((r) => r > c.rank).length;
+        let score = c.rank * 12;
+        if (c.rank >= 8) {
+          if (cnt === 1) score += 20;
+          else if (cnt === 2) score += 9;
+        } else if (cnt === 1) {
+          score += 3;
+        }
+        if (unseenHigher === 0 && c.rank >= 10) score += 14;
+        if (pickerPid >= 0 && !voids[pickerPid][c.suit] && c.rank >= 11) score += 4;
+        if (score > bestScore) { bestScore = score; best = c; }
+      }
+      return best;
     }
     function botMaybeSteal(st, pid) {
       if (!st.settings.stealRule || st.settings.difficulty === "easy") return false;
-      // Steal when the next player's cards are mostly low — classic power move
+      const activeCount = st.players.filter((x) => !x.out).length;
+      if (activeCount <= 2) return false; // stealing in 1v1 makes you instant Bhabhi!
       const n = st.players.length;
       let t = (pid + 1) % n;
       while (st.players[t].out) { t = (t + 1) % n; if (t === pid) return false; }
       const target = st.players[t];
-      if (!target.hand.length) return false;
-      const lowCount = target.hand.filter((c) => c.rank <= 8).length;
-      return lowCount >= Math.ceil(target.hand.length * 0.6) && Math.random() < 0.5;
+      if (!target.hand.length || target.hand.length > 3) return false;
+      const lowEscape = target.hand.filter((c) => c.rank <= 7).length;
+      const myHigh = st.players[pid].hand.filter((c) => c.rank >= 11).length;
+      return lowEscape === target.hand.length && myHigh >= 3 && Math.random() < 0.65;
     }
 </script>
 
@@ -1409,6 +1670,7 @@
       botTimer: null, displayTimer: null,
       turnEndsAt: 0, timerKey: null, timerInterval: null, timerLastTick: 0, lastTickSec: -1,
       lastEventKey: "", lastTurnPid: -1,
+      renderedTrickKeys: [], renderedTrickSig: "", lastSweptEventKey: "",
       totalsRecorded: false
     };
 
@@ -1427,6 +1689,7 @@
       Game.st = newRound(Game.defs, Game.settings, Game.dealer, Game.roundNo);
       Game.totalsRecorded = false;
       Game.selCard = null; Game.lastEventKey = ""; Game.lastTurnPid = -1;
+      Game.renderedTrickKeys = []; Game.renderedTrickSig = ""; Game.lastSweptEventKey = "";
       Game.turnEndsAt = 0; Game.timerKey = null; Game.lastTickSec = -1;
       Game.passConfirmed = Game.mode !== "pass";
       if (Game.mode === "pass") Game.passPid = Game.st.turn;
@@ -1482,11 +1745,13 @@
     function handleDisplayPause() {
       const st = Game.st;
       if (st.displayTrick && !Game.displayTimer) {
+        const evType = st.displayEvent ? st.displayEvent.type : "";
+        const pauseMs = evType === "thulla" ? 1750 : evType === "clean" ? 1450 : 1250;
         Game.displayTimer = setTimeout(() => {
           Game.displayTimer = null;
           if (Game.st) { Game.st.displayTrick = null; Game.st.displayEvent = null; }
           afterStateChange(false);
-        }, 1250);
+        }, pauseMs);
       }
     }
 
@@ -1502,6 +1767,9 @@
     function scheduleBot() {
       clearTimeout(Game.botTimer);
       if (Game.mode === "guest" || !isBotTurn()) return;
+      const st0 = Game.st;
+      const legalCount = st0 ? legalPlays(st0, st0.turn).length : 2;
+      const thinkMs = legalCount <= 1 ? (950 + Math.random() * 450) : (1450 + Math.random() * 850);
       Game.botTimer = setTimeout(() => {
         const st = Game.st;
         if (!st || st.phase !== "playing" || st.displayTrick) return;
@@ -1509,7 +1777,7 @@
         if (st.trick.length === 0 && botMaybeSteal(st, pid)) { applySteal(st, pid); afterStateChange(false); return; }
         const card = botChooseCard(st, pid);
         if (card) { applyPlay(st, pid, card.id); afterStateChange(false); }
-      }, 520 + Math.random() * 430);
+      }, thinkMs);
     }
 
     function humanPlay(cardId) {
@@ -1597,6 +1865,7 @@
       if (!ev) { Game.turnEndsAt = Date.now() + 5000; return; }
       afterStateChange(false);
     }
+    let _lastTimerActive = null, _lastTimerSec = -1, _lastTimerLabel = "", _lastTimerPct = "";
     function updateTimerUI(now) {
       const el = $("g-timer");
       if (!el) return;
@@ -1604,17 +1873,21 @@
       const limit = view ? (view.turnTimer || 0) : 0;
       const endsAt = Game.mode === "guest" ? (view ? (view.turnEndsAt || 0) : 0) : Game.turnEndsAt;
       const active = !!view && limit > 0 && view.phase === "playing" && endsAt > 0 && !view.displayTrick && $("scr-game").classList.contains("active");
-      el.classList.toggle("hidden", !active);
+      if (_lastTimerActive !== active) { el.classList.toggle("hidden", !active); _lastTimerActive = active; }
       if (!active) return;
       const remainMs = Math.max(0, endsAt - now);
       const remain = Math.ceil(remainMs / 1000);
-      $("g-timer-sec").textContent = remain + "s";
-      $("g-timer-fill").style.width = Math.max(0, Math.min(100, (remainMs / (limit * 1000)) * 100)) + "%";
+      if (remain !== _lastTimerSec) {
+        _lastTimerSec = remain;
+        $("g-timer-sec").textContent = remain + "s";
+        el.classList.toggle("urgent", remain <= 5);
+      }
+      const pct = Math.max(0, Math.min(100, Math.round((remainMs / (limit * 1000)) * 100))) + "%";
+      if (pct !== _lastTimerPct) { _lastTimerPct = pct; $("g-timer-fill").style.width = pct; }
       const who = view.players[view.turn];
-      $("g-timer-label").textContent = "⏱ " + (who ? who.name + " ki baari" : "Baari");
-      const urgent = remain <= 5;
-      el.classList.toggle("urgent", urgent);
-      if (urgent && remain >= 1 && remain !== Game.lastTickSec) {
+      const lbl = "⏱ " + (who ? who.name + " ki baari" : "Baari");
+      if (lbl !== _lastTimerLabel) { _lastTimerLabel = lbl; $("g-timer-label").textContent = lbl; }
+      if (remain <= 5 && remain >= 1 && remain !== Game.lastTickSec) {
         Game.lastTickSec = remain;
         if (view.turn === currentViewerPid()) { Snd.init(); Snd.tone(1250, 0, 0.05, "sine", 0.045); }
       }
@@ -1798,44 +2071,63 @@
       }
       if (view.turn >= 0) Game.lastTurnPid = view.turn;
 
-      // seats around the table (everyone except viewer, in seat order starting after viewer)
-      // har seat: live video ya avatar, naam, cards/points, aur LIVE action line —
-      // taake ek nazar mein pata chale kon phenk raha hai, kis ki baari hai, kon chat kar raha hai.
+      // seats around the table perimeter (clockwise from viewer at bottom)
       const opps = $("g-opps"); opps.innerHTML = "";
+      const stage = $("table-stage");
       const n = view.players.length;
+      const m = n - 1;
+      if (stage) {
+        stage.classList.toggle("ring-top-only", m <= 2);
+        stage.classList.toggle("ring-wide", m >= 5);
+      }
+      const seatPos = (idx, total) => {
+        if (total <= 1) return { x: 50, y: 11 };
+        if (total === 2) return idx === 0 ? { x: 26, y: 12 } : { x: 74, y: 12 };
+        const startDeg = total === 3 ? 196 : total === 4 ? 188 : total === 5 ? 176 : total === 6 ? 168 : 162;
+        const endDeg = 540 - startDeg;
+        const deg = startDeg + ((endDeg - startDeg) * idx) / (total - 1);
+        const rad = (deg * Math.PI) / 180;
+        const rx = total >= 5 ? 40 : 39;
+        const ry = 44;
+        return {
+          x: +(50 + rx * Math.cos(rad)).toFixed(1),
+          y: +(55 + ry * Math.sin(rad)).toFixed(1)
+        };
+      };
+      const evType = view.displayEvent ? view.displayEvent.type : "";
+      const pickerPid = evType === "thulla" ? view.displayEvent.picker : -1;
+      const powerPid = evType === "clean" ? view.displayEvent.winnerPid : -1;
       for (let k = 1; k < n; k++) {
         const i = (me + k) % n;
         const p = view.players[i];
         const isTurn = view.turn === i && view.phase === "playing" && !view.displayTrick;
         const div = document.createElement("div");
-        div.className = "opp" + (isTurn ? " turn thinking" : "") + (p.out ? " out" : "");
+        div.className = "opp" + (isTurn ? " turn thinking" : "") + (p.out ? " out" : "") + (i === pickerPid ? " thulla-picker" : "") + (i === powerPid ? " power-winner" : "");
         div.dataset.pid = i;
+        const pos = seatPos(k - 1, m);
+        div.style.left = pos.x + "%";
+        div.style.top = pos.y + "%";
         let badge = "";
         if (view.phase === "roundEnd" && view.bhabhi === i) badge = '<span class="badge bhabhi">BHABHI</span>';
         else if (p.out) badge = '<span class="badge">#' + p.outOrder + " out</span>";
         else if (p.isDealer) badge = '<span class="badge">Dealer</span>';
         if (badge) { const bEl = document.createElement("span"); bEl.innerHTML = badge; div.appendChild(bEl.firstChild); }
-        const pill = document.createElement("span"); pill.className = "turn-pill"; pill.textContent = "▶ BAARI HAI"; div.appendChild(pill);
+        const pill = document.createElement("span"); pill.className = "turn-pill"; pill.textContent = "▶ BAARI"; div.appendChild(pill);
         let stream = null;
         try {
           const peerId = peerIdForPid(i, view);
           if (peerId && typeof Media !== "undefined" && Media) stream = Media.remoteStreams[peerId] || null;
         } catch (e) { stream = null; }
         div.appendChild(seatMediaEl(stream, p.name, i, false));
-        const nm = document.createElement("div"); nm.className = "nm"; nm.textContent = p.name + (p.isBot ? " · bot" : ""); div.appendChild(nm);
+        const nm = document.createElement("div"); nm.className = "nm"; nm.textContent = p.name + (p.isBot ? "" : ""); div.appendChild(nm);
         const cnt = document.createElement("div"); cnt.className = "cnt";
-        cnt.textContent = p.out ? "Get Away ✓ · " + p.totalPoints + " pts" : "🂠 " + p.count + " · " + p.totalPoints + " pts";
+        cnt.textContent = p.out ? "Safe ✓ · " + p.totalPoints + "p" : "🂠" + p.count + " · " + p.totalPoints + "p";
         div.appendChild(cnt);
         const act = document.createElement("div"); act.className = "seat-action"; act.dataset.actionFor = p.name;
         const actTxt = seatActionText(view, i);
         act.textContent = actTxt;
         if (actTxt.indexOf("Soch raha hai") >= 0) act.classList.add("dots");
         div.appendChild(act);
-        if (!p.out && p.count > 0) {
-          const backs = document.createElement("div"); backs.className = "minibacks";
-          backs.innerHTML = "<i></i>".repeat(Math.min(p.count, 12));
-          div.appendChild(backs);
-        }
         opps.appendChild(div);
       }
 
@@ -1845,25 +2137,114 @@
       banner.textContent = b.main;
       banner.className = "banner " + b.cls + (view.turn === me && view.phase === "playing" && !view.displayTrick ? " myturn" : "");
       $("g-sub").textContent = b.sub;
-      const trickEl = $("g-trick"); trickEl.innerHTML = "";
-      trickEl.className = "trick" + (view.displayEvent && view.displayEvent.type === "thulla" ? " pickup" : "");
-      const shown = view.displayTrick || view.trick;
-      const winPid = view.displayEvent && (view.displayEvent.type === "thulla" || view.displayEvent.type === "clean") ? view.displayEvent.winnerPid : -1;
-      const thullaPid = view.displayEvent && view.displayEvent.type === "thulla" ? view.displayEvent.by : -1;
-      shown.forEach((t) => {
-        const slot = document.createElement("div");
-        slot.className = "slot" + (t.pid === winPid ? " winner" : "") + (t.pid === thullaPid ? " thulla-card" : "");
-        slot.appendChild(cardEl(t.card));
-        const who = document.createElement("div"); who.className = "who"; who.textContent = view.players[t.pid].name;
-        slot.appendChild(who);
-        trickEl.appendChild(slot);
-      });
       $("g-led").textContent = view.ledSuit ? "Led: " + SUIT_SYM[view.ledSuit] + " " + SUIT_NAME[view.ledSuit] : (view.firstTrick ? "Pehli trick" : "");
-      $("g-waste").textContent = "Waste pile: " + view.wasteCount;
+      $("g-waste").textContent = "Waste: " + view.wasteCount;
+
+      const trickEl = $("g-trick");
+      const shown = view.displayTrick || view.trick;
+      const prevKeys = Array.isArray(Game.renderedTrickKeys) ? Game.renderedTrickKeys : [];
+      const currKeys = shown.map((t) => t.pid + ":" + t.card.id);
+      const trickSig = (evKey || "") + "|" + currKeys.join(",");
+
+      if (trickSig !== Game.renderedTrickSig) {
+        Game.renderedTrickSig = trickSig;
+        trickEl.innerHTML = "";
+        trickEl.className = "trick";
+        const winPid = (evType === "thulla" || evType === "clean") ? view.displayEvent.winnerPid : -1;
+        const thullaPid = evType === "thulla" ? view.displayEvent.by : -1;
+        const seatAnchorFor = (pid) => {
+          if (pid === me) return $("my-media") || $("hand-zone");
+          const oppEl = opps.querySelector('.opp[data-pid="' + pid + '"]');
+          return oppEl ? (oppEl.querySelector(".seat-media") || oppEl) : null;
+        };
+        const newSlots = [];
+        const allSlots = [];
+        let hadNewPlay = false;
+
+        shown.forEach((t, idx) => {
+          const key = currKeys[idx];
+          const isNew = prevKeys.indexOf(key) < 0;
+          if (isNew) hadNewPlay = true;
+
+          const slot = document.createElement("div");
+          slot.className = "slot" + (t.pid === winPid ? " winner" : "") + (t.pid === thullaPid ? " thulla-card" : "");
+          const inner = document.createElement("div");
+          inner.className = "slot-inner";
+          if (t.pid === thullaPid) {
+            const tg = document.createElement("span"); tg.className = "slot-tag th"; tg.textContent = "💥 Thulla"; inner.appendChild(tg);
+          } else if (evType === "clean" && t.pid === winPid) {
+            const tg = document.createElement("span"); tg.className = "slot-tag pw"; tg.textContent = "⚡ Power"; inner.appendChild(tg);
+          }
+          inner.appendChild(cardEl(t.card));
+          const who = document.createElement("div"); who.className = "who"; who.textContent = view.players[t.pid].name;
+          inner.appendChild(who);
+          slot.appendChild(inner);
+          trickEl.appendChild(slot);
+          allSlots.push({ slot: slot, inner: inner, pid: t.pid, isNew: isNew });
+          if (isNew) newSlots.push({ slot: slot, inner: inner, pid: t.pid });
+        });
+
+        // Measure real seat/waste coordinates before starting CSS transforms
+        if (newSlots.length && !isDeal) {
+          if (!evType) { try { Snd.init(); Snd.pop(); } catch (e) {} }
+          newSlots.forEach((item) => {
+            const anchor = seatAnchorFor(item.pid);
+            const sRect = item.slot.getBoundingClientRect();
+            if (anchor && sRect.width > 0) {
+              const aRect = anchor.getBoundingClientRect();
+              const dx = Math.round((aRect.left + aRect.width / 2) - (sRect.left + sRect.width / 2));
+              const dy = Math.round((aRect.top + aRect.height / 2) - (sRect.top + sRect.height / 2));
+              const rot = dx < -25 ? "-10deg" : dx > 25 ? "10deg" : (dy > 0 ? "-4deg" : "4deg");
+              item.inner.style.setProperty("--from-x", dx + "px");
+              item.inner.style.setProperty("--from-y", dy + "px");
+              item.inner.style.setProperty("--from-rot", rot);
+            }
+            item.inner.classList.add("just-played");
+            if (!evType) {
+              const oppEl = opps.querySelector('.opp[data-pid="' + item.pid + '"]');
+              if (oppEl) {
+                oppEl.classList.add("just-threw");
+                setTimeout(() => oppEl.classList.remove("just-threw"), 460);
+              }
+            }
+          });
+        }
+
+        if ((evType === "thulla" || evType === "clean") && allSlots.length) {
+          if (evKey !== Game.lastSweptEventKey) {
+            Game.lastSweptEventKey = evKey;
+            const targetEl = evType === "thulla" ? seatAnchorFor(pickerPid) : $("g-waste");
+            const tRect = targetEl ? targetEl.getBoundingClientRect() : null;
+            const flyDelay = (evType === "thulla" ? (hadNewPlay ? "0.82s" : "0.60s") : (hadNewPlay ? "0.70s" : "0.52s"));
+            allSlots.forEach((item) => {
+              if (tRect && tRect.width > 0) {
+                const sRect = item.slot.getBoundingClientRect();
+                const dx = Math.round((tRect.left + tRect.width / 2) - (sRect.left + sRect.width / 2));
+                const dy = Math.round((tRect.top + tRect.height / 2) - (sRect.top + sRect.height / 2));
+                item.slot.style.setProperty("--to-x", dx + "px");
+                item.slot.style.setProperty("--to-y", dy + "px");
+              }
+              item.slot.style.setProperty("--fly-delay", flyDelay);
+              item.slot.classList.add(evType === "thulla" ? "fly-thulla" : "fly-clean");
+            });
+            if (evType === "clean") {
+              const wEl = $("g-waste");
+              if (wEl) {
+                wEl.classList.remove("bump");
+                setTimeout(() => { wEl.classList.add("bump"); setTimeout(() => wEl.classList.remove("bump"), 450); }, hadNewPlay ? 1050 : 880);
+              }
+            }
+          } else {
+            allSlots.forEach((item) => item.slot.classList.add("settled"));
+          }
+        } else if (!evType) {
+          Game.lastSweptEventKey = "";
+        }
+        Game.renderedTrickKeys = currKeys;
+      }
 
       // my status + hand
       const myP = view.players[me];
-      // apni seat (dock ke upar): video/avatar, naam aur apni live action line
       const hz = $("hand-zone");
       if (hz) hz.classList.toggle("myturn", view.turn === me && view.phase === "playing" && !view.displayTrick);
       const myMediaBox = $("my-media");
@@ -1882,70 +2263,98 @@
         }
         $("my-name").textContent = myP.name + " (tum)";
         $("my-action").textContent = seatActionText(view, me);
-        $("my-count").textContent = myP.out ? "Get Away ✓" : "🂠 " + myP.count + " cards · " + myP.totalPoints + " pts";
+        $("my-count").textContent = myP.out ? "Safe ✓" : "🂠" + myP.count + " · " + myP.totalPoints + "p";
       }
       const hint = $("g-hint");
       const myTurn = view.turn === me && view.phase === "playing" && !view.displayTrick;
       if (view.phase === "roundEnd") hint.textContent = "Round khatam!";
       else if (view.displayTrick) hint.textContent = "…";
       else if (myTurn) { hint.textContent = view.trick.length === 0 ? "Tumhari baari — lead karo!" : "Tumhari baari — card khelo"; hint.className = "turn-hint mine"; }
-      else { hint.textContent = myP && myP.out ? "Tum Get Away ho — safe ✓" : "Tum: " + (myP ? myP.count : 0) + " cards · " + (myP ? myP.totalPoints : 0) + " pts"; hint.className = "turn-hint"; }
-      if (myTurn) hint.className = "turn-hint mine";
+      else { hint.textContent = myP && myP.out ? "Tum Get Away ho — safe ✓" : "Wait karo — " + (view.players[view.turn] ? view.players[view.turn].name : "agle player") + " ki baari"; hint.className = "turn-hint"; }
 
       const handEl = $("g-hand"); handEl.innerHTML = "";
       const hand = (Game.mode === "pass" && !Game.passConfirmed) ? [] : view.myHand;
-      // Saaf hand: poori hand hamesha ek line mein fit ho — card ki width
-      // available width se hisaab karke nikalo, suit badle to halka sa gap do,
-      // taake 13-17 cards mein bhi har card ka rank+suit saaf dikhe aur
-      // koi card screen se bahar ya chipka hua na lage.
       const handZoneW = handEl.parentElement ? handEl.parentElement.clientWidth : window.innerWidth;
       const avail = Math.max(280, Math.min(handZoneW - 20, window.innerWidth - 28, 840));
-      const cnt = Math.max(hand.length, 1);
-      const suitGaps = hand.reduce((acc, c, i) => acc + (i > 0 && hand[i - 1].suit !== c.suit ? 1 : 0), 0);
-      // visible step: chhoti hand mein zyada khula, bari hand mein tight — lekin corner hamesha dikhe
-      const stepRatio = cnt <= 8 ? 0.68 : cnt <= 11 ? 0.60 : cnt <= 14 ? 0.52 : 0.46;
-      // EXACT hisaab: kul hand width = cw + (cnt-1)*step + suitGaps*7px.
-      // Pehle suit-gap ka kharcha kam gin'te thay, to bari hand (13-17 cards)
-      // available width se bahar nikal jati thi aur pehla/aakhri patta side
-      // se cut jata tha — ab width formula se hi kabhi avail cross nahi hogi.
-      let cw = Math.min(70, (avail - suitGaps * 7) / (1 + (cnt - 1) * stepRatio));
-      cw = Math.max(34, Math.floor(cw));
-      const stepPx = cw * stepRatio;
-      hand.forEach((card, i) => {
-        const el = cardEl(card);
-        el.setAttribute("role", "button");
-        el.setAttribute("aria-label", rankLbl(card.rank) + " of " + SUIT_NAME[card.suit]);
-        el.style.setProperty("--cw", cw + "px");
-        const gap = i > 0 && hand[i - 1].suit !== card.suit;
-        el.style.setProperty("--gap", (-(cw - stepPx)).toFixed(1) + "px");
-        if (i === 0) el.style.marginLeft = "0px";
-        else if (gap) el.classList.add("suit-gap");
-        else el.style.marginLeft = (-(cw - stepPx)).toFixed(1) + "px";
-        el.style.zIndex = i + 1;
-        if (isDeal) { el.classList.add("deal"); el.style.animationDelay = (i * 35) + "ms"; }
-        const legal = view.legalIds.indexOf(card.id) >= 0;
-        if (view.turn === me && view.phase === "playing" && !legal) el.classList.add("dim");
-        if (Game.selCard === card.id) el.classList.add("sel");
-        el.addEventListener("click", () => {
-          if (view.turn !== me || view.phase !== "playing" || view.displayTrick) return;
-          if (!legal) { toast("Ye card nahi chal sakta — " + (view.ledSuit ? SUIT_NAME[view.ledSuit] + " khelna lazmi hai" : "ye card allowed nahi")); return; }
-          if (Game.selCard === card.id) { humanPlay(card.id); }
-          else { Game.selCard = card.id; Snd.init(); Snd.deal(); renderGame(false); }
+      // 8 se zyada cards hon to 2 saaf lanes banao (suit boundary ke paas split karke)
+      const lanes = [];
+      if (hand.length > 8) {
+        const mid = Math.ceil(hand.length / 2);
+        let splitIdx = mid;
+        for (let d = 0; d <= 2; d++) {
+          if (mid + d < hand.length && hand[mid + d].suit !== hand[mid + d - 1].suit) { splitIdx = mid + d; break; }
+          if (mid - d > 2 && hand[mid - d].suit !== hand[mid - d - 1].suit) { splitIdx = mid - d; break; }
+        }
+        lanes.push(hand.slice(0, splitIdx), hand.slice(splitIdx));
+      } else {
+        lanes.push(hand);
+      }
+      let dealIdx = 0;
+      lanes.forEach((laneCards) => {
+        if (!laneCards.length) return;
+        const row = document.createElement("div");
+        row.className = "hand-row";
+        const cnt = Math.max(laneCards.length, 1);
+        const suitGaps = laneCards.reduce((acc, c, i) => acc + (i > 0 && laneCards[i - 1].suit !== c.suit ? 1 : 0), 0);
+        const stepRatio = cnt <= 6 ? 0.72 : cnt <= 8 ? 0.64 : cnt <= 11 ? 0.54 : 0.46;
+        const maxCw = lanes.length > 1 ? 62 : 68;
+        let cw = Math.min(maxCw, (avail - suitGaps * 6) / (1 + (cnt - 1) * stepRatio));
+        cw = Math.max(38, Math.floor(cw));
+        const stepPx = cw * stepRatio;
+        laneCards.forEach((card, i) => {
+          const el = cardEl(card);
+          el.dataset.cid = card.id;
+          el.setAttribute("role", "button");
+          el.setAttribute("aria-label", rankLbl(card.rank) + " of " + SUIT_NAME[card.suit]);
+          el.style.setProperty("--cw", cw + "px");
+          const gap = i > 0 && laneCards[i - 1].suit !== card.suit;
+          el.style.setProperty("--gap", (-(cw - stepPx)).toFixed(1) + "px");
+          if (i === 0) el.style.marginLeft = "0px";
+          else if (gap) el.classList.add("suit-gap");
+          else el.style.marginLeft = (-(cw - stepPx)).toFixed(1) + "px";
+          el.style.zIndex = i + 1;
+          if (isDeal) { el.classList.add("deal"); el.style.animationDelay = (dealIdx * 28) + "ms"; }
+          dealIdx++;
+          const legal = view.legalIds.indexOf(card.id) >= 0;
+          if (view.turn === me && view.phase === "playing" && !legal) el.classList.add("dim");
+          if (Game.selCard === card.id) el.classList.add("sel");
+          el.addEventListener("click", () => {
+            if (view.turn !== me || view.phase !== "playing" || view.displayTrick) return;
+            if (!legal) { toast("Ye card nahi chal sakta — " + (view.ledSuit ? SUIT_NAME[view.ledSuit] + " khelna lazmi hai" : "ye card allowed nahi")); return; }
+            if (Game.selCard === card.id) { humanPlay(card.id); }
+            else { Game.selCard = card.id; Snd.init(); Snd.deal(); syncCardSelectionUI(view); }
+          });
+          el.addEventListener("dblclick", () => { if (legal) humanPlay(card.id); });
+          row.appendChild(el);
         });
-        el.addEventListener("dblclick", () => { if (legal) humanPlay(card.id); });
-        handEl.appendChild(el);
+        handEl.appendChild(row);
       });
 
-      const playBtn = $("btn-play");
-      const showPlay = myTurn && Game.selCard && view.legalIds.indexOf(Game.selCard) >= 0;
-      playBtn.classList.toggle("hidden", !showPlay);
-      $("btn-steal").classList.toggle("hidden", !(myTurn && view.canSteal));
+      const showSteal = !!(myTurn && view.canSteal);
+      $("btn-steal").classList.toggle("hidden", !showSteal);
+      syncCardSelectionUI(view);
 
       // log — built from DOM text nodes: only the engine's own <b> markers
       // become elements, everything else (incl. remote player names) is text.
       const logEl = $("g-log"); logEl.innerHTML = "";
       view.log.slice().reverse().forEach((l) => appendLogLine(logEl, l));
       updateAVButtons();
+    }
+
+    function syncCardSelectionUI(view) {
+      if (!view) return;
+      const me = currentViewerPid();
+      const myTurn = view.turn === me && view.phase === "playing" && !view.displayTrick;
+      document.querySelectorAll("#g-hand .pcard[data-cid]").forEach((el) => {
+        el.classList.toggle("sel", el.dataset.cid === Game.selCard);
+      });
+      const playBtn = $("btn-play");
+      const showPlay = !!(myTurn && Game.selCard && view.legalIds.indexOf(Game.selCard) >= 0);
+      if (playBtn) playBtn.classList.toggle("hidden", !showPlay);
+      const stealBtn = $("btn-steal");
+      const showSteal = stealBtn ? !stealBtn.classList.contains("hidden") : false;
+      const actRow = $("hand-actions");
+      if (actRow) actRow.classList.toggle("hidden", !(showPlay || showSteal));
     }
 
     function appendLogLine(container, html) {
@@ -2042,6 +2451,16 @@
        jata tha aur host ko woh dikhta hi nahi tha.
        Ab kai STUN + free TURN relay (Open Relay Project — Metered ke public free
        TURN servers) diye hain, taake mushkil NAT ke peeche se bhi connection bane. */
+    const WEB_GAME_URL = "https://thulla-black.vercel.app/";
+    function ensurePeerReady(cb) {
+      if (typeof Peer !== "undefined") { cb(); return; }
+      toast("Online library load ho rahi hai…");
+      const s = document.createElement("script");
+      s.src = "https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js";
+      s.onload = () => { if (typeof Peer !== "undefined") cb(); else toast("Online library load nahi hui — net check karke dobara try karo."); };
+      s.onerror = () => toast("Online library load nahi hui — net check karke dobara try karo.");
+      document.head.appendChild(s);
+    }
     const PEER_OPTS = {
       debug: 0,
       config: {
@@ -2050,10 +2469,12 @@
           { urls: "stun:stun1.l.google.com:19302" },
           { urls: "stun:stun2.l.google.com:19302" },
           { urls: "stun:stun.cloudflare.com:3478" },
-          { urls: "turn:0.peerjs.com:3478", username: "peerjs", credential: "peerjsp" },
+          { urls: "stun:stun.relay.metered.ca:80" },
           { urls: "turn:openrelay.metered.ca:80", username: "openrelayproject", credential: "openrelayproject" },
+          { urls: "turn:openrelay.metered.ca:80?transport=tcp", username: "openrelayproject", credential: "openrelayproject" },
           { urls: "turn:openrelay.metered.ca:443", username: "openrelayproject", credential: "openrelayproject" },
-          { urls: "turn:openrelay.metered.ca:443?transport=tcp", username: "openrelayproject", credential: "openrelayproject" }
+          { urls: "turn:openrelay.metered.ca:443?transport=tcp", username: "openrelayproject", credential: "openrelayproject" },
+          { urls: "turns:openrelay.metered.ca:443?transport=tcp", username: "openrelayproject", credential: "openrelayproject" }
         ],
         sdpSemantics: "unified-plan"
       }
@@ -2067,6 +2488,16 @@
       peerNames: {},      // peerId -> display name (for video tiles)
       inGame: false,
       lobbyPlayers: [],   // guest-side lobby snapshot
+      keepaliveTimer: null,
+
+      startKeepalive() {
+        clearInterval(this.keepaliveTimer);
+        this.keepaliveTimer = setInterval(() => {
+          if (this.peer && !this.peer.destroyed && this.peer.disconnected) {
+            try { this.peer.reconnect(); } catch (e) {}
+          }
+        }, 8000);
+      },
 
       seatOf(peerId) { return this.seats[peerId]; },
       isSeatBotControlled(pid) {
@@ -2079,7 +2510,7 @@
 
       /* ---------- host ---------- */
       createRoom(name) {
-        if (typeof Peer === "undefined") { toast("Online library load nahi hui — net check karke dobara try karo."); return; }
+        if (typeof Peer === "undefined") { ensurePeerReady(() => this.createRoom(name)); return; }
         this.isHost = true;
         this.code = genCode();
         this.myPeerId = "";
@@ -2090,6 +2521,7 @@
         this.peerNames = {};
         if (this.peer) { try { this.peer.destroy(); } catch (e) {} }
         this.peer = new Peer("bt-" + this.code, PEER_OPTS);
+        this.startKeepalive();
         const myPeerObj = this.peer;
         // Signaling server se 20 sec mein register na ho to khamoshi se atke rehne
         // ke bajaye saaf bata do ke net/server ka masla hai.
@@ -2106,7 +2538,7 @@
         this.peer.on("call", (call) => Media.answerCall(call));
         // Signaling socket toot jaye to khud reconnect karo — warna room chup chaap
         // mar jata tha aur doston ko sirf "Connect ho raha hai…" dikhta rehta tha.
-        this.peer.on("disconnected", () => { try { this.peer.reconnect(); } catch (e) {} });
+        this.peer.on("disconnected", () => { try { if (this.peer && !this.peer.destroyed) this.peer.reconnect(); } catch (e) {} });
         this.peer.on("error", (err) => {
           if (err.type === "unavailable-id") { this.code = genCode(); toast("Code clash — naya code bana rahe hain, dobara Room Banao dabao"); }
           else if (err.type === "network" || err.type === "server-error" || err.type === "socket-error" || err.type === "socket-closed") toast("Signaling server se connect nahi ho saka — net check karke dobara try karo");
@@ -2200,7 +2632,7 @@
       joinTimer: null,    // connect timeout ka timer
       joinFailed: false,
       joinRoom(code, name) {
-        if (typeof Peer === "undefined") { toast("Online library load nahi hui — net check karke dobara try karo."); return; }
+        if (typeof Peer === "undefined") { ensurePeerReady(() => this.joinRoom(code, name)); return; }
         this.isHost = false; this.code = code;
         this.joinArgs = { code: code, name: name };
         this.joinFailed = false;
@@ -2209,6 +2641,7 @@
         Game.mode = "guest";
         if (this.peer) { try { this.peer.destroy(); } catch (e) {} }
         this.peer = new Peer(PEER_OPTS);
+        this.startKeepalive();
         $("lobby-conn").textContent = "Connect ho raha hai…";
         const retryBox = $("lobby-retry"); if (retryBox) retryBox.classList.add("hidden");
         showScreen("scr-lobby");
@@ -2246,11 +2679,14 @@
           conn.on("error", () => { if (!conn.open) this.joinFail("Host se connect karte hue error aa gaya."); });
         });
         this.peer.on("call", (call) => Media.answerCall(call));
-        this.peer.on("disconnected", () => { try { this.peer.reconnect(); } catch (e) {} });
+        this.peer.on("disconnected", () => { try { if (this.peer && !this.peer.destroyed) this.peer.reconnect(); } catch (e) {} });
         this.peer.on("error", (err) => {
-          if (err.type === "peer-unavailable") { toast("Room nahi mila — code ghalat hai ya host offline hai"); showScreen("scr-home"); }
+          if (err.type === "peer-unavailable") {
+            clearTimeout(this.joinTimer); this.joinTimer = null;
+            this.joinFail("Room '" + code + "' nahi mila — check karo ke host ka room khula hai aur code sahi hai.");
+          }
           else if (err.type === "network" || err.type === "server-error" || err.type === "socket-error" || err.type === "socket-closed") { this.joinFail("Signaling server se connect nahi ho saka — apna net check karo."); }
-          else if (err.type !== "peer-unavailable") toast("Connection error: " + err.type);
+          else toast("Connection error: " + err.type);
         });
         enterLobby(false);
       },
@@ -2307,6 +2743,7 @@
       },
       destroy() {
         clearTimeout(this.joinTimer); this.joinTimer = null; this.joinFailed = false;
+        clearInterval(this.keepaliveTimer); this.keepaliveTimer = null;
         try { if (this.peer) this.peer.destroy(); } catch (e) {}
         this.peer = null; this.conns = {}; this.seats = {}; this.hostConn = null; this.inGame = false; this.peerNames = {};
       }
@@ -2560,10 +2997,15 @@
       const cl = $("btn-cam-lobby"), ml = $("btn-mic-lobby");
       if (cl) { cl.innerHTML = camT; cl.classList.toggle("off", !Media.camOn); }
       if (ml) { ml.innerHTML = micT; ml.classList.toggle("off", !Media.micOn); }
+      const online = !!Net.peer;
       const cg = $("btn-cam-game"), mg = $("btn-mic-game");
-      if (cg) { cg.innerHTML = camIcon(Media.camOn); cg.classList.toggle("off", !Media.camOn); }
-      if (mg) { mg.innerHTML = micIcon(Media.micOn); mg.classList.toggle("off", !Media.micOn); }
-      const sb = $("btn-sound"); if (sb) sb.innerHTML = sndIcon(Snd.enabled);
+      if (cg) { cg.innerHTML = camIcon(Media.camOn); cg.classList.toggle("off", !Media.camOn); cg.classList.toggle("hidden", !online); }
+      if (mg) { mg.innerHTML = micIcon(Media.micOn); mg.classList.toggle("off", !Media.micOn); mg.classList.toggle("hidden", !online); }
+      const sb = $("btn-sound");
+      if (sb) {
+        sb.innerHTML = sndIcon(Snd.enabled) + '<span>Game Sound</span><span class="state">' + (Snd.enabled ? "ON" : "OFF") + "</span>";
+        sb.classList.toggle("off", !Snd.enabled);
+      }
     }
 </script>
 
@@ -2640,7 +3082,18 @@
         }
         this.feed(name, emoji, true);
       },
-      showTaunt(text, name) { this.feed(name, text, false); },
+      showTaunt(text, name) {
+        const wrap = document.querySelector(".table-wrap");
+        if (wrap) {
+          const s = document.createElement("div");
+          s.className = "float-taunt";
+          const b = document.createElement("b"); b.textContent = name + ":";
+          s.appendChild(b); s.appendChild(document.createTextNode(text));
+          wrap.appendChild(s);
+          setTimeout(() => s.remove(), 2350);
+        }
+        this.feed(name, text, false);
+      },
       showChat(name, text, isMe) {
         const log = $("chat-log"); if (!log) return;
         const d = document.createElement("div");
@@ -2792,16 +3245,79 @@
     document.querySelectorAll(".modal").forEach((m) => m.addEventListener("click", (e) => { if (e.target === m) m.classList.remove("open"); }));
     document.querySelectorAll("[data-back]").forEach((b) => b.addEventListener("click", () => showScreen("scr-home")));
 
+    function extractRoomCode(raw) {
+      const str = String(raw || "").trim();
+      if (!str) return "";
+      const qMatch = str.match(/[?&#](?:room|code)=([A-Za-z0-9]{4,8})/i);
+      if (qMatch) return qMatch[1].toUpperCase();
+      const hashMatch = str.match(/#([A-Za-z0-9]{4,8})$/i);
+      if (hashMatch) return hashMatch[1].toUpperCase();
+      const upper = str.toUpperCase();
+      if (/^[A-Z0-9]{4,8}$/.test(upper)) return upper;
+      const token = upper.match(/\b([A-HJ-NP-Z2-9]{5}|[A-Z0-9]{4,8})\b/);
+      return token ? token[1] : upper.replace(/[^A-Z0-9]/g, "").slice(0, 8);
+    }
+    function copyTextSafe(text, okMsg) {
+      const fallback = () => {
+        try {
+          const ta = document.createElement("textarea");
+          ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+          document.body.appendChild(ta); ta.select();
+          document.execCommand("copy");
+          ta.remove();
+          toast(okMsg);
+        } catch (e) { toast("Copy nahi ho saka — manually copy karo"); }
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => toast(okMsg)).catch(fallback);
+      } else fallback();
+    }
+    try {
+      const savedName = localStorage.getItem("bt_name");
+      if (savedName && !$("inp-name").value) $("inp-name").value = savedName;
+      $("inp-name").addEventListener("input", () => {
+        try { localStorage.setItem("bt_name", $("inp-name").value.trim().slice(0, 16)); } catch (e) {}
+      });
+    } catch (e) {}
+
     $("btn-mode-bots").addEventListener("click", () => { Snd.init(); showScreen("scr-setup-bots"); });
     $("btn-mode-pass").addEventListener("click", () => { Snd.init(); showScreen("scr-setup-pass"); });
     $("btn-create-room").addEventListener("click", () => { Snd.init(); Net.createRoom(playerName()); });
     $("btn-join-room").addEventListener("click", () => {
       Snd.init();
-      const code = $("inp-code").value.trim().toUpperCase();
-      if (code.length < 4) { toast("Sahi room code likho — host se poochho"); return; }
+      const code = extractRoomCode($("inp-code").value);
+      if (code.length < 4) { toast("Sahi room code ya link likho — host se poochho"); return; }
+      $("inp-code").value = code;
       Net.joinRoom(code, playerName());
     });
     $("inp-code").addEventListener("keydown", (e) => { if (e.key === "Enter") $("btn-join-room").click(); });
+    $("inp-code").addEventListener("paste", () => {
+      setTimeout(() => {
+        const c = extractRoomCode($("inp-code").value);
+        if (c.length >= 4 && c.length <= 8) $("inp-code").value = c;
+      }, 20);
+    });
+    window.__openRoomLink = function (rawCode) {
+      const code = extractRoomCode(rawCode);
+      if (code.length < 4) return;
+      if (Net.peer && (Net.isHost || (Net.hostConn && Net.hostConn.open))) {
+        $("inp-code").value = code;
+        toast("Room link mila: " + code);
+        return;
+      }
+      $("inp-code").value = code;
+      showScreen("scr-home");
+      if ($("inp-name").value.trim().length >= 1) {
+        Net.joinRoom(code, playerName());
+      } else {
+        toast("Room " + code + " ready hai — apna naam likh kar Join dabao", 3600);
+        try { $("inp-name").focus(); } catch (e) {}
+      }
+    };
+    (function checkInitialRoomLink() {
+      const fromUrl = extractRoomCode(window.location.search || window.location.hash);
+      if (fromUrl.length >= 4) window.__openRoomLink(fromUrl);
+    })();
 
     /* ---- bots ---- */
     $("btn-start-bots").addEventListener("click", () => {
@@ -2830,6 +3346,22 @@
     });
 
     /* ---- lobby ---- */
+    $("btn-copy-code").addEventListener("click", () => {
+      if (!Net.code) return;
+      copyTextSafe(Net.code, "Room code copy ho gaya: " + Net.code);
+    });
+    $("btn-share-room").addEventListener("click", () => {
+      if (!Net.code) return;
+      const url = WEB_GAME_URL + "?room=" + Net.code;
+      const msg = "Bhabhi Thulla khelo mere saath!\nRoom Code: " + Net.code + "\nLaptop / App Link: " + url;
+      if (window.AndroidShareBridge && typeof window.AndroidShareBridge.share === "function") {
+        window.AndroidShareBridge.share(msg);
+      } else if (navigator.share) {
+        navigator.share({ title: "Bhabhi Thulla Room " + Net.code, text: msg, url: url }).catch(() => copyTextSafe(msg, "Room link aur code copy ho gaya!"));
+      } else {
+        copyTextSafe(msg, "Room link aur code copy ho gaya!");
+      }
+    });
     function enterLobby(isHost) {
       showScreen("scr-lobby");
       $("lobby-code").textContent = Net.code;
@@ -2919,9 +3451,12 @@
     $("btn-score").addEventListener("click", showScore);
     $("btn-sound").addEventListener("click", () => { Snd.enabled = !Snd.enabled; Snd.init(); updateAVButtons(); toast(Snd.enabled ? "Sound on" : "Sound off"); });
     $("btn-leave-game").addEventListener("click", () => {
+      closeGameMenu();
+      ChatUI.close();
       $("scr-game").classList.remove("game-live");
       clearTimeout(Game.botTimer); clearTimeout(Game.displayTimer); Game.displayTimer = null;
       Game.turnEndsAt = 0; Game.timerKey = null; Game.lastTickSec = -1;
+      Game.renderedTrickKeys = []; Game.renderedTrickSig = ""; Game.lastSweptEventKey = "";
       $("modal-roundend").classList.remove("open");
       $("modal-matchend").classList.remove("open");
       $("overlay-pass").classList.remove("open");
@@ -2938,14 +3473,35 @@
     $("btn-me-home").addEventListener("click", () => $("btn-leave-game").click());
     $("btn-re-home").addEventListener("click", () => $("btn-leave-game").click());
 
+    /* ---- game menu popover ---- */
+    const gMenuBtn = $("btn-game-menu"), gMenuPop = $("g-menu-pop");
+    function closeGameMenu() {
+      if (gMenuPop) gMenuPop.classList.remove("open");
+      if (gMenuBtn) gMenuBtn.setAttribute("aria-expanded", "false");
+    }
+    if (gMenuBtn && gMenuPop) {
+      gMenuBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const open = gMenuPop.classList.toggle("open");
+        gMenuBtn.setAttribute("aria-expanded", String(open));
+      });
+      document.addEventListener("click", (e) => {
+        if (gMenuPop.classList.contains("open") && !gMenuPop.contains(e.target) && e.target !== gMenuBtn) closeGameMenu();
+      });
+    }
+    const rulesGameBtn = $("btn-rules-game");
+    if (rulesGameBtn) rulesGameBtn.addEventListener("click", () => { closeGameMenu(); $("modal-rules").classList.add("open"); });
+
     /* ---- fun: reactions + taunts ---- */
     $("react-row").addEventListener("click", (e) => {
       const b = e.target.closest("[data-r]"); if (!b) return;
       Fun.send("reaction", b.dataset.r);
+      ChatUI.close();
     });
     $("taunt-row").addEventListener("click", (e) => {
       const b = e.target.closest("[data-t]"); if (!b) return;
       Fun.send("taunt", b.dataset.t);
+      ChatUI.close();
     });
 
     /* ---- chat: apna message likh kar bhejo ---- */
@@ -2954,19 +3510,36 @@
       if (e.key === "Enter") { e.preventDefault(); Fun.sendChat(); }
     });
 
-    /* ---- chat drawer: game chhode baghair, table ke upar slide-in ---- */
+    /* ---- unified drawer: Chat + Emojis/Taunts + Game Log ---- */
     const ChatUI = {
-      unread: 0, typingTimer: null, lastTypingSent: 0,
+      unread: 0, typingTimer: null, lastTypingSent: 0, activeTab: "chat",
       isOpen() { return $("chat-drawer").classList.contains("open"); },
-      open() {
+      switchTab(tab) {
+        this.activeTab = tab || "chat";
+        document.querySelectorAll("#drawer-tabs [data-tab]").forEach((b) => {
+          const on = b.dataset.tab === this.activeTab;
+          b.classList.toggle("on", on);
+          b.setAttribute("aria-selected", String(on));
+        });
+        ["chat", "fun", "log"].forEach((t) => {
+          const p = $("pane-" + t);
+          if (p) p.classList.toggle("on", t === this.activeTab);
+        });
+        if (this.activeTab === "chat") {
+          this.unread = 0; this.renderBadge();
+          const log = $("chat-log"); if (log) log.scrollTop = log.scrollHeight;
+        }
+      },
+      open(tab) {
         $("chat-drawer").classList.add("open");
-        this.unread = 0; this.renderBadge();
-        const log = $("chat-log"); if (log) log.scrollTop = log.scrollHeight;
-        setTimeout(() => { const i = $("chat-input"); if (i) i.focus({ preventScroll: true }); }, 120);
+        this.switchTab(tab || this.activeTab || "chat");
+        if (this.activeTab === "chat") {
+          setTimeout(() => { const i = $("chat-input"); if (i) i.focus({ preventScroll: true }); }, 120);
+        }
       },
       close() { $("chat-drawer").classList.remove("open"); },
       onIncoming() {
-        if (this.isOpen() || !$("scr-game").classList.contains("active")) return;
+        if ((this.isOpen() && this.activeTab === "chat") || !$("scr-game").classList.contains("active")) return;
         this.unread++; this.renderBadge();
       },
       renderBadge() {
@@ -2991,15 +3564,25 @@
       }
     };
     window.ChatUI = ChatUI;
-    $("btn-chat-open").addEventListener("click", () => ChatUI.open());
+    $("drawer-tabs").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-tab]"); if (!b) return;
+      ChatUI.switchTab(b.dataset.tab);
+    });
+    $("btn-chat-open").addEventListener("click", () => { closeGameMenu(); ChatUI.open("chat"); });
     $("btn-chat-close").addEventListener("click", () => ChatUI.close());
     $("chat-scrim").addEventListener("click", () => ChatUI.close());
-    document.addEventListener("keydown", (e) => { if (e.key === "Escape") ChatUI.close(); });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") { ChatUI.close(); closeGameMenu(); } });
     $("chat-input").addEventListener("input", () => ChatUI.sendTyping());
 
     /* ---- voice lines toggle (Hindi/Urdu funny awaazein) ---- */
     function voiceIcon(on) { return on ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v4M8 23h8"/></svg>' : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v4"/><path d="M2 2l20 20"/></svg>'; }
-    function updateVoiceBtn() { const b = $("btn-voice"); if (b) { b.innerHTML = voiceIcon(Voice.on); b.classList.toggle("off", !Voice.on); } }
+    function updateVoiceBtn() {
+      const b = $("btn-voice");
+      if (b) {
+        b.innerHTML = voiceIcon(Voice.on) + '<span>Funny Voice</span><span class="state">' + (Voice.on ? "ON" : "OFF") + "</span>";
+        b.classList.toggle("off", !Voice.on);
+      }
+    }
     $("btn-voice").addEventListener("click", () => {
       Voice.on = !Voice.on;
       if (!Voice.on && window.speechSynthesis) { try { speechSynthesis.cancel(); } catch (e) {} }
